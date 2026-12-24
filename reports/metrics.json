@@ -1,46 +1,161 @@
 {
-  "point_forecasts": {
-    "naive_persistence": {
-      "n_oos": 713.0,
-      "ret_mae": 0.033948,
-      "ret_rmse": 0.054706,
-      "price_mape_pct": 3.405482,
-      "price_mae_idr": 4770.108477,
-      "directional_acc_pct": null
+  "h1d": {
+    "horizon_obs_days": 1,
+    "calendar_span": {
+      "median_days": 1.0,
+      "mean_days": 1.24,
+      "p90_days": 2.0,
+      "max_days": 10.0,
+      "exact_calendar_match_pct": 88.08
     },
-    "compact_ridge_v1": {
-      "n_oos": 713.0,
-      "ret_mae": 0.033905,
-      "ret_rmse": 0.054309,
-      "price_mape_pct": 3.390575,
-      "price_mae_idr": 4792.791978,
-      "directional_acc_pct": 59.141494
+    "point_forecasts": {
+      "naive_persistence": {
+        "n_oos": 713.0,
+        "ret_mae": 0.033948,
+        "ret_rmse": 0.054706,
+        "price_mape_pct": 3.405482,
+        "price_mae_idr": 4770.108477,
+        "directional_acc_pct": null
+      },
+      "compact_ridge_v1": {
+        "n_oos": 713.0,
+        "ret_mae": 0.033905,
+        "ret_rmse": 0.054309,
+        "price_mape_pct": 3.390575,
+        "price_mae_idr": 4792.791978,
+        "directional_acc_pct": 59.141494
+      },
+      "mae_change_pct": -0.124,
+      "always_down_base_rate_pct": 54.849,
+      "dm_hac_pvalue_ae": 0.904526,
+      "dm_hac_pvalue_se": 0.364787,
+      "independent_blocks_n": 713,
+      "independent_ttest_pvalue_ae": 0.904626
+    },
+    "conformal_intervals": {
+      "vol_power": 0.25,
+      "naive_persistence": {
+        "n_eval": 653.0,
+        "coverage_pct": 80.85758,
+        "low_vol_coverage_pct": 81.039755,
+        "high_vol_coverage_pct": 80.674847,
+        "avg_band_width_pct": 11.189714,
+        "winkler_score": 0.198687
+      },
+      "compact_ridge_v1": {
+        "n_eval": 653.0,
+        "coverage_pct": 81.316998,
+        "low_vol_coverage_pct": 82.262997,
+        "high_vol_coverage_pct": 80.368098,
+        "avg_band_width_pct": 10.790349,
+        "winkler_score": 0.195046
+      }
     }
   },
-  "conformal_intervals": {
-    "unscaled": {
-      "n_eval": 653.0,
-      "coverage_pct": 80.85758,
-      "low_vol_coverage_pct": 83.486239,
-      "high_vol_coverage_pct": 78.220859,
-      "avg_band_width_pct": 10.822007,
-      "winkler_score": 0.198585
+  "h3d": {
+    "horizon_obs_days": 3,
+    "calendar_span": {
+      "median_days": 3.0,
+      "mean_days": 3.72,
+      "p90_days": 5.0,
+      "max_days": 18.0,
+      "exact_calendar_match_pct": 73.91
     },
-    "damped_vol_scaled": {
-      "n_eval": 653.0,
-      "coverage_pct": 81.01072,
-      "low_vol_coverage_pct": 79.204893,
-      "high_vol_coverage_pct": 82.822086,
-      "avg_band_width_pct": 11.155814,
-      "winkler_score": 0.195827
+    "point_forecasts": {
+      "naive_persistence": {
+        "n_oos": 709.0,
+        "ret_mae": 0.064409,
+        "ret_rmse": 0.09217,
+        "price_mape_pct": 6.495874,
+        "price_mae_idr": 8606.067422,
+        "directional_acc_pct": null
+      },
+      "compact_ridge_v1": {
+        "n_oos": 709.0,
+        "ret_mae": 0.060311,
+        "ret_rmse": 0.088313,
+        "price_mape_pct": 6.046879,
+        "price_mae_idr": 8174.107831,
+        "directional_acc_pct": 66.465257
+      },
+      "mae_change_pct": -6.363,
+      "always_down_base_rate_pct": 52.87,
+      "dm_hac_pvalue_ae": 9e-06,
+      "dm_hac_pvalue_se": 0.000712,
+      "independent_blocks_n": 237,
+      "independent_ttest_pvalue_ae": 0.001869
     },
-    "linear_vol_scaled": {
-      "n_eval": 653.0,
-      "coverage_pct": 79.785605,
-      "low_vol_coverage_pct": 73.394495,
-      "high_vol_coverage_pct": 86.196319,
-      "avg_band_width_pct": 13.650544,
-      "winkler_score": 0.213729
+    "conformal_intervals": {
+      "vol_power": 0.25,
+      "naive_persistence": {
+        "n_eval": 647.0,
+        "coverage_pct": 78.670788,
+        "low_vol_coverage_pct": 74.382716,
+        "high_vol_coverage_pct": 82.972136,
+        "avg_band_width_pct": 22.899513,
+        "winkler_score": 0.34632
+      },
+      "compact_ridge_v1": {
+        "n_eval": 647.0,
+        "coverage_pct": 79.752705,
+        "low_vol_coverage_pct": 75.308642,
+        "high_vol_coverage_pct": 84.210526,
+        "avg_band_width_pct": 21.165773,
+        "winkler_score": 0.334081
+      }
+    }
+  },
+  "h7d": {
+    "horizon_obs_days": 7,
+    "calendar_span": {
+      "median_days": 7.0,
+      "mean_days": 8.69,
+      "p90_days": 13.0,
+      "max_days": 27.0,
+      "exact_calendar_match_pct": 59.77
+    },
+    "point_forecasts": {
+      "naive_persistence": {
+        "n_oos": 701.0,
+        "ret_mae": 0.107631,
+        "ret_rmse": 0.143018,
+        "price_mape_pct": 11.021395,
+        "price_mae_idr": 13520.910544,
+        "directional_acc_pct": null
+      },
+      "compact_ridge_v1": {
+        "n_oos": 701.0,
+        "ret_mae": 0.097029,
+        "ret_rmse": 0.133148,
+        "price_mape_pct": 9.786216,
+        "price_mae_idr": 12307.248046,
+        "directional_acc_pct": 67.40413
+      },
+      "mae_change_pct": -9.85,
+      "always_down_base_rate_pct": 53.835,
+      "dm_hac_pvalue_ae": 0.000459,
+      "dm_hac_pvalue_se": 0.009543,
+      "independent_blocks_n": 101,
+      "independent_ttest_pvalue_ae": 0.034369
+    },
+    "conformal_intervals": {
+      "vol_power": 0.25,
+      "naive_persistence": {
+        "n_eval": 635.0,
+        "coverage_pct": 78.740157,
+        "low_vol_coverage_pct": 72.327044,
+        "high_vol_coverage_pct": 85.173502,
+        "avg_band_width_pct": 36.658827,
+        "winkler_score": 0.528215
+      },
+      "compact_ridge_v1": {
+        "n_eval": 635.0,
+        "coverage_pct": 76.850394,
+        "low_vol_coverage_pct": 69.496855,
+        "high_vol_coverage_pct": 84.227129,
+        "avg_band_width_pct": 33.231636,
+        "winkler_score": 0.505225
+      }
     }
   }
 }
