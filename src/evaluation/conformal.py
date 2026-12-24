@@ -10,14 +10,13 @@ def rolling_conformal_intervals(
     calib_window: int = 60,
     vol_power: float = 0.5,
     vol_floor: float = 0.005,
+    horizon: int = 1,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Compute strictly causal rolling volatility-scaled conformal intervals.
+    """Compute strictly causal, purged rolling volatility-scaled conformal intervals.
 
-    At step t, the nonconformity quantile is computed solely from the preceding
-    `calib_window` residuals `[t - calib_window, t)`. Setting `vol_power=0.0`
-    reduces to standard unscaled rolling conformal prediction, while
-    `vol_power=0.5` applies damped volatility scaling to avoid over-widening
-    intervals after transient price shocks.
+    At step i for forecast horizon h, a purge gap of `h - 1` rows is enforced so
+    the nonconformity quantile uses only already-realized residuals from
+    `[i - (h - 1) - calib_window, i - (h - 1))`.
     """
     if not 0.0 < alpha < 1.0:
         raise ValueError("Miscoverage level 'alpha' must lie strictly between 0 and 1.")
@@ -25,6 +24,8 @@ def rolling_conformal_intervals(
         raise ValueError("Calibration window must be at least 10 observations.")
     if vol_power < 0.0:
         raise ValueError("Volatility exponent 'vol_power' must be non-negative.")
+    if horizon < 1:
+        raise ValueError("Forecast horizon must be at least 1.")
 
     y_true_arr = np.asarray(y_true, dtype=float)
     y_pred_arr = np.asarray(y_pred, dtype=float)
@@ -45,8 +46,11 @@ def rolling_conformal_intervals(
     lower = np.full(n, np.nan, dtype=float)
     upper = np.full(n, np.nan, dtype=float)
 
-    for i in range(calib_window, n):
-        window_scores = nonconformity[i - calib_window : i]
+    purge_gap = horizon - 1
+    start_idx = calib_window + purge_gap
+    for i in range(start_idx, n):
+        calib_end = i - purge_gap
+        window_scores = nonconformity[calib_end - calib_window : calib_end]
         k = len(window_scores)
         q_level = min(1.0, np.ceil((k + 1) * (1.0 - alpha)) / k)
         q = float(np.quantile(window_scores, q_level, method="higher"))
