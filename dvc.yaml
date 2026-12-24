@@ -48,3 +48,22 @@ stages:
     metrics:
       - reports/metrics.json:
           cache: false
+  
+  predict:
+    cmd: python -m scripts.predict
+    deps:
+      - data/processed/daily_bgl.csv
+      - data/processed/oos_predictions.csv
+      - src/features/build_features.py
+      - src/models/forecasters.py
+      - src/models/inference.py
+      - scripts/predict.py
+    params:
+      - data.daily_path
+      - data.predictions_path
+      - model
+      - conformal
+      - reports.latest_forecast_path
+    outs:
+      - reports/latest_forecast.json:
+          cache: false

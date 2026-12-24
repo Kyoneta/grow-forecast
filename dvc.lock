@@ -97,6 +97,7 @@ stages:
           metrics_path: reports/metrics.json
           figure_path: reports/figures/walkforward_conformal.png
           multihorizon_figure_path: reports/figures/multihorizon_benchmark.png
+          latest_forecast_path: reports/latest_forecast.json
     outs:
     - path: data/processed/oos_predictions.csv
       hash: md5
@@ -114,3 +115,56 @@ stages:
       hash: md5
       md5: d03fe570cc88c82aedff1fa9e13df224
       size: 4792
+  predict:
+    cmd: python -m scripts.predict
+    deps:
+    - path: data/processed/daily_bgl.csv
+      hash: md5
+      md5: 0e4e2ec39fc0eaef00c8914c69405711
+      size: 109794
+    - path: data/processed/oos_predictions.csv
+      hash: md5
+      md5: 7e835fb2a6a2302202f2a0ece6b79c4a
+      size: 1302857
+    - path: scripts/predict.py
+      hash: md5
+      md5: 7e2c7867ad60d540b404ac8a184b5efb
+      size: 2506
+    - path: src/features/build_features.py
+      hash: md5
+      md5: b3407cf65bd272ed3bc67a46d4eed1fd
+      size: 3245
+    - path: src/models/forecasters.py
+      hash: md5
+      md5: f0a70337c45410fce3d4b4caee4c3bed
+      size: 3980
+    - path: src/models/inference.py
+      hash: md5
+      md5: 96b98741d12c9a42921a566331fc75ba
+      size: 7630
+    params:
+      params.yaml:
+        conformal:
+          alpha: 0.2
+          calib_window: 60
+          vol_power: 0.25
+          vol_floor: 0.005
+        data.daily_path: data/processed/daily_bgl.csv
+        data.predictions_path: data/processed/oos_predictions.csv
+        model:
+          active_model: huber_robust
+          horizons:
+          - 1
+          - 3
+          - 7
+          primary_horizon: 3
+          reg_alpha: 300.0
+          min_train_size: 180
+          refit_every: 7
+          regime_threshold: 0.005
+        reports.latest_forecast_path: reports/latest_forecast.json
+    outs:
+    - path: reports/latest_forecast.json
+      hash: md5
+      md5: 93065475ad8ea7d0e19f1a466b80a447
+      size: 1726

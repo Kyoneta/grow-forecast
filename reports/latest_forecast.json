@@ -1,0 +1,55 @@
+{
+  "generated_at_utc": "2026-12-24T11:22:08Z",
+  "active_model": "huber_robust",
+  "primary_horizon_obs_days": 3,
+  "forecasts": [
+    {
+      "model_name": "huber_robust",
+      "origin_date": "2026-12-04",
+      "origin_price_idr": 130000.0,
+      "horizon_obs_days": 1,
+      "estimated_target_date": "2026-12-05",
+      "pred_log_return": 0.010399,
+      "pred_price_idr": 131358.98,
+      "lower_price_idr": 124203.07,
+      "upper_price_idr": 138927.16,
+      "band_width_pct": 11.33,
+      "conformal_target_cov_pct": 80.0,
+      "conformal_quantile": 0.095655,
+      "live_rolling_vol_14": 0.117603,
+      "regime": "inflation"
+    },
+    {
+      "model_name": "huber_robust",
+      "origin_date": "2026-12-04",
+      "origin_price_idr": 130000.0,
+      "horizon_obs_days": 3,
+      "estimated_target_date": "2026-12-07",
+      "pred_log_return": 0.022892,
+      "pred_price_idr": 133010.22,
+      "lower_price_idr": 118238.25,
+      "upper_price_idr": 149627.71,
+      "band_width_pct": 24.15,
+      "conformal_target_cov_pct": 80.0,
+      "conformal_quantile": 0.20103,
+      "live_rolling_vol_14": 0.117603,
+      "regime": "inflation"
+    },
+    {
+      "model_name": "huber_robust",
+      "origin_date": "2026-12-04",
+      "origin_price_idr": 130000.0,
+      "horizon_obs_days": 7,
+      "estimated_target_date": "2026-12-11",
+      "pred_log_return": 0.035967,
+      "pred_price_idr": 134760.81,
+      "lower_price_idr": 109443.51,
+      "upper_price_idr": 165934.7,
+      "band_width_pct": 43.45,
+      "conformal_target_cov_pct": 80.0,
+      "conformal_quantile": 0.355347,
+      "live_rolling_vol_14": 0.117603,
+      "regime": "inflation"
+    }
+  ]
+}

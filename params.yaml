@@ -25,3 +25,4 @@ reports:
   metrics_path: reports/metrics.json
   figure_path: reports/figures/walkforward_conformal.png
   multihorizon_figure_path: reports/figures/multihorizon_benchmark.png
+  latest_forecast_path: reports/latest_forecast.json
