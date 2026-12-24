@@ -1,22 +1,73 @@
 # grow-forecast
 
-Sistem peramalan pergerakan harga dan rezim ekonomi Growtopia (inflasi, netral, deflasi) berbasis machine learning dengan interval ketidakpastian terkalibrasi.
+[![CI Quality and Leakage Checks](https://github.com/Kyoneta/grow-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/Kyoneta/grow-forecast/actions/workflows/ci.yml)
 
-## Rumusan Masalah
-Pasar item dan kurs mata uang in-game Growtopia (BGL/DL) memiliki volatilitas tinggi, efek musiman tanggal gajian, serta risiko guncangan eksternal (event dan ban wave). Proyek ini memfokuskan prediksi pada:
-1. Arah pergerakan dan pita prediksi terkalibrasi (Rolling Volatility-Scaled Conformal Prediction).
-2. Deteksi pergeseran rezim pasar untuk membantu keputusan simpan atau jual secara berbasis data.
+A time-series forecasting and market regime analysis pipeline for the Growtopia in-game economy, built with strict temporal validation and calibrated uncertainty intervals.
 
-## Protokol Evaluasi
-Seluruh model dievaluasi secara ketat menggunakan **walk-forward validation** (tanpa acak waktu untuk mencegah data leakage) dan wajib diukur terhadap **Naive Persistence Baseline**.
+## Problem Statement
 
-## Struktur Proyek
-- `src/features/`: Rekayasa fitur siklis kalender (`dom_sin`, `dom_cos`), lag, dan rolling volatility.
-- `src/models/`: Implementasi baseline dan model utama (Compact Ridge V1 dan kandidat pembanding).
-- `src/evaluation/`: Evaluasi out-of-sample dan pengujian cakupan interval conformal.
-- `reports/figures/`: Visualisasi diagnostik dan hasil backtest.
+The Growtopia in-game market (BGL/DL exchange rates and item pricing) exhibits high volatility, recurring calendar seasonality (payday effects), and sudden structural breaks driven by game updates, seasonal events, and ban waves. Rather than relying solely on fragile point forecasts, this project focuses on:
 
-## Status Saat Ini
-- [x] Inisialisasi struktur proyek dan protokol evaluasi
-- [ ] Migrasi pipeline Compact Ridge V1 ke modul `src/`
-- [ ] Integrasi skrip inferensi otomatis ke database
+1. **Calibrated Prediction Intervals:** Estimating dynamic upper and lower price bounds using Rolling Volatility-Scaled Conformal Prediction.
+2. **Economic Regime Tracking:** Classifying directional market states (inflation, neutral, deflation) to support data-driven trading and holding decisions.
+
+## Evaluation Protocol
+
+To reflect realistic deployment conditions and avoid lookahead bias, every model in this repository must follow two strict rules:
+
+* **Walk-Forward Validation:** All splits strictly preserve chronological order. Random train/test shuffling is prohibited.
+* **Naive Persistence Baseline:** Every candidate model must be benchmarked against a naive baseline ($\hat{y}_{t+1} = y_t$) using out-of-sample error metrics (MAE, RMSE) and empirical conformal coverage.
+
+## Project Structure
+
+```text
+grow-forecast/
+├── .github/workflows/    # CI pipeline for linting and data leakage checks
+├── data/
+│   ├── raw/              # Raw historical market data (ignored by Git)
+│   ├── processed/        # Feature-engineered datasets (ignored by Git)
+│   └── sample/           # Small public sample for reproducible testing
+├── notebooks/            # Exploratory data analysis and prototyping
+├── reports/
+│   └── figures/          # Diagnostic plots and backtest visualizations
+├── scripts/              # End-to-end training and inference entry points
+├── src/
+│   ├── data/             # Data loading, cleaning, and schema validation
+│   ├── features/         # Lag features, rolling volatility, and cyclical encodings
+│   ├── models/           # Naive baseline, Compact Ridge V1, and challengers
+│   └── evaluation/       # Walk-forward splits, metrics, and conformal calibration
+├── tests/                # Unit tests and future data leakage guards
+├── pyproject.toml        # Ruff and Pytest configuration
+└── requirements.txt      # Core runtime dependencies
+```
+
+## Quickstart
+
+Requires **Python 3.13**.
+
+```powershell
+# Clone the repository
+git clone [https://github.com/Kyoneta/grow-forecast.git](https://github.com/Kyoneta/grow-forecast.git)
+cd grow-forecast
+
+# Create and activate a virtual environment (Windows PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Install core and development dependencies
+pip install -r requirements.txt
+pip install ruff pytest
+
+# Run lint and data leakage tests
+ruff check .
+pytest
+```
+
+## Roadmap
+
+* [x] Initialize modular time-series repository structure
+* [x] Set up GitHub Actions CI with Ruff linting and future leakage tests
+* [ ] Migrate cyclical feature engineering (`dom_sin`, `dom_cos`) and lag builders to `src/features/`
+* [ ] Implement Naive Persistence Baseline and Compact Ridge V1 with walk-forward evaluation
+* [ ] Add DVC pipeline orchestration (`dvc.yaml`) and experiment tracking
+* [ ] Build automated inference script for daily database updates
