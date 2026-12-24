@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime
 
 import numpy as np
 import pandas as pd
@@ -9,6 +10,22 @@ from src.evaluation.conformal import classify_market_regime
 from src.evaluation.walk_forward import prepare_horizon_frame
 from src.features.build_features import FEATURE_COLUMNS, TARGET_COLUMN, build_features
 from src.models.forecasters import get_model_factory
+
+
+@dataclass(frozen=True)
+class DataFreshnessReport:
+    """Audit metadata describing the age and freshness of the latest market input."""
+
+    origin_date: str
+    as_of_date_utc: str
+    data_age_days: int
+    max_data_age_days: int
+    is_stale: bool
+    warning: str | None
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialize freshness report to a JSON-compatible dictionary."""
+        return asdict(self)
 
 
 @dataclass(frozen=True)
@@ -33,6 +50,42 @@ class HorizonForecast:
     def to_dict(self) -> dict[str, object]:
         """Serialize forecast record to a JSON-compatible dictionary."""
         return asdict(self)
+
+
+def assess_data_freshness(
+    origin_date: str | date | pd.Timestamp,
+    as_of_date: str | date | pd.Timestamp | None = None,
+    max_data_age_days: int = 3,
+) -> DataFreshnessReport:
+    """Evaluate whether the latest observed market date exceeds the freshness SLA."""
+    if max_data_age_days < 0:
+        raise ValueError("max_data_age_days must be non-negative.")
+
+    origin_d = pd.Timestamp(origin_date).date()
+    as_of_d = (
+        datetime.now(UTC).date()
+        if as_of_date is None
+        else pd.Timestamp(as_of_date).date()
+    )
+    age_days = (as_of_d - origin_d).days
+    is_stale = age_days > max_data_age_days
+
+    warning: str | None = None
+    if is_stale:
+        warning = (
+            f"Input market data is stale: last observed close is {origin_d.isoformat()} "
+            f"({age_days} days old as of {as_of_d.isoformat()}, "
+            f"limit is {max_data_age_days} days)."
+        )
+
+    return DataFreshnessReport(
+        origin_date=origin_d.isoformat(),
+        as_of_date_utc=as_of_d.isoformat(),
+        data_age_days=age_days,
+        max_data_age_days=max_data_age_days,
+        is_stale=is_stale,
+        warning=warning,
+    )
 
 
 def build_live_feature_row(daily_df: pd.DataFrame, horizon: int) -> pd.Series:
@@ -78,11 +131,7 @@ def calibrate_live_conformal_radius(
     vol_power: float = 0.25,
     vol_floor: float = 0.005,
 ) -> tuple[float, float]:
-    """Compute conformal quantile and log-return radius from realized OOS residuals.
-
-    Uses strictly out-of-sample walk-forward residuals rather than in-sample fit
-    errors so the empirical coverage guarantee is preserved during live inference.
-    """
+    """Compute conformal quantile and log-return radius from realized OOS residuals."""
     if not 0.0 < alpha < 1.0:
         raise ValueError("Miscoverage level 'alpha' must lie strictly between 0 and 1.")
     if len(oos_horizon_df) < calib_window:

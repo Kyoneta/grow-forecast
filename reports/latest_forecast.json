@@ -1,7 +1,15 @@
 {
-  "generated_at_utc": "2026-12-24T11:22:08Z",
+  "generated_at_utc": "2026-12-24T19:37:07Z",
   "active_model": "huber_robust",
   "primary_horizon_obs_days": 3,
+  "data_freshness": {
+    "origin_date": "2026-12-04",
+    "as_of_date_utc": "2026-12-24",
+    "data_age_days": 20,
+    "max_data_age_days": 3,
+    "is_stale": true,
+    "warning": "Input market data is stale: last observed close is 2026-12-04 (20 days old as of 2026-12-24, limit is 3 days)."
+  },
   "forecasts": [
     {
       "model_name": "huber_robust",

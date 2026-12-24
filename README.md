@@ -97,7 +97,10 @@ pip install ruff pytest dvc
 ruff check .
 pytest
 
-# Reproduce the full multi-horizon pipeline (requires data/raw/bgl_prices_clean.csv locally)
+# Run the full 4-stage pipeline on the committed synthetic sample dataset (no private data required)
+python -m scripts.run_demo
+
+# Or reproduce the full DVC pipeline using your local raw dataset (data/raw/bgl_prices_clean.csv)
 dvc repro
 dvc metrics show --md
 

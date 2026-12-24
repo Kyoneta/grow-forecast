@@ -1,0 +1,31 @@
+data:
+  raw_path: data/sample/bgl_prices_sample.csv
+  daily_path: demo_output/daily_bgl.csv
+  features_path: demo_output/features_bgl.csv
+  predictions_path: demo_output/oos_predictions.csv
+  min_date: "2023-12-20"
+  clean_only: true
+
+model:
+  active_model: huber_robust
+  horizons: [1, 3, 7]
+  primary_horizon: 3
+  reg_alpha: 300.0
+  min_train_size: 180
+  refit_every: 7
+  regime_threshold: 0.005
+
+conformal:
+  alpha: 0.20
+  calib_window: 60
+  vol_power: 0.25
+  vol_floor: 0.005
+
+inference:
+  max_data_age_days: 3
+
+reports:
+  metrics_path: demo_output/metrics.json
+  figure_path: demo_output/walkforward_conformal.png
+  multihorizon_figure_path: demo_output/multihorizon_benchmark.png
+  latest_forecast_path: demo_output/latest_forecast.json

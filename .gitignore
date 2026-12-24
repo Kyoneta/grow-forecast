@@ -32,3 +32,4 @@ data/processed/*
 .DS_Store
 Thumbs.db
 .vscode/
+demo_output/

@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from src.evaluation.walk_forward import (
 from src.features.build_features import FEATURE_COLUMNS, TARGET_COLUMN
 from src.models.forecasters import NaivePersistenceModel, get_model_factory
 
-PARAMS_PATH = Path("params.yaml")
+DEFAULT_PARAMS_PATH = Path("params.yaml")
 
 
 def compute_calendar_span_stats(oos_df: pd.DataFrame, horizon: int) -> dict[str, float]:
@@ -61,6 +62,10 @@ def save_primary_conformal_figure(
     )
 
     sub26 = plot_df[plot_df["target_date"] >= "2026-01-01"]
+    zoom_label = "2026 Regime"
+    if len(sub26) < 30:
+        sub26 = plot_df.tail(240)
+        zoom_label = "Recent Regime"
     ax1.fill_between(
         sub26["target_date"],
         sub26["lower_price"] / 1000.0,
@@ -98,7 +103,7 @@ def save_primary_conformal_figure(
     ax1.set_ylabel("BGL Price (IDR '000, log)")
     ax1.set_title(
         f"Purged Walk-Forward {display_name} + {target_pct:.0f}% Conformal "
-        f"(h={horizon} obs days, 2026 Regime)"
+        f"(h={horizon} obs days, {zoom_label})"
     )
     ax1.grid(True, which="both", linestyle="--", alpha=0.35)
     ax1.legend(loc="upper left", fontsize=8.5)
@@ -220,9 +225,10 @@ def save_multihorizon_summary_figure(
     plt.close(fig)
 
 
-def main() -> None:
+
+def run_train(params_path: Path = DEFAULT_PARAMS_PATH) -> None:
     """Run parameter-driven multi-horizon purged walk-forward backtest."""
-    with PARAMS_PATH.open("r", encoding="utf-8") as f:
+    with params_path.open("r", encoding="utf-8") as f:
         params = yaml.safe_load(f)
 
     data_cfg = params["data"]
@@ -439,6 +445,17 @@ def main() -> None:
     print(f"Saved primary conformal figure to {primary_fig_path}")
     print(f"Saved multi-horizon summary figure to {summary_fig_path}")
 
+def main() -> None:
+    """CLI entrypoint for the multi-horizon walk-forward backtest stage."""
+    parser = argparse.ArgumentParser(description="Run multi-horizon walk-forward backtest.")
+    parser.add_argument(
+        "--params",
+        type=Path,
+        default=DEFAULT_PARAMS_PATH,
+        help="Path to pipeline parameters YAML file.",
+    )
+    args = parser.parse_args()
+    run_train(args.params)
 
 if __name__ == "__main__":
     main()

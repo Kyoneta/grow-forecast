@@ -9,8 +9,8 @@ stages:
       size: 227229
     - path: scripts/prepare.py
       hash: md5
-      md5: f1fd43d8652ba3ccec0767470b5f1696
-      size: 801
+      md5: c6899fb96f3dbbbfdc7c53753e6b26a6
+      size: 1263
     - path: src/data/loader.py
       hash: md5
       md5: ab8ab48beea1fb24c437fc3585392a6a
@@ -35,8 +35,8 @@ stages:
       size: 109794
     - path: scripts/featurize.py
       hash: md5
-      md5: 10f8c200a599d6b15716f9abacd54080
-      size: 782
+      md5: 539d7834999ee34288cd95e87736c5ac
+      size: 1255
     - path: src/features/build_features.py
       hash: md5
       md5: b3407cf65bd272ed3bc67a46d4eed1fd
@@ -59,8 +59,8 @@ stages:
       size: 396217
     - path: scripts/train.py
       hash: md5
-      md5: ef34a6c9b2846d56c5d9916839d46ff3
-      size: 15645
+      md5: a83ec916d0287caa32484ab213a328b7
+      size: 16267
     - path: src/evaluation/conformal.py
       hash: md5
       md5: ba3ce2906f151530e816aca1031347ba
@@ -93,11 +93,10 @@ stages:
           min_train_size: 180
           refit_every: 7
           regime_threshold: 0.005
-        reports:
-          metrics_path: reports/metrics.json
-          figure_path: reports/figures/walkforward_conformal.png
-          multihorizon_figure_path: reports/figures/multihorizon_benchmark.png
-          latest_forecast_path: reports/latest_forecast.json
+        reports.figure_path: reports/figures/walkforward_conformal.png
+        reports.metrics_path: reports/metrics.json
+        reports.multihorizon_figure_path: 
+          reports/figures/multihorizon_benchmark.png
     outs:
     - path: data/processed/oos_predictions.csv
       hash: md5
@@ -128,8 +127,8 @@ stages:
       size: 1302857
     - path: scripts/predict.py
       hash: md5
-      md5: 7e2c7867ad60d540b404ac8a184b5efb
-      size: 2506
+      md5: e67e3a3d1f9823012780e247b74dd4db
+      size: 4369
     - path: src/features/build_features.py
       hash: md5
       md5: b3407cf65bd272ed3bc67a46d4eed1fd
@@ -140,8 +139,8 @@ stages:
       size: 3980
     - path: src/models/inference.py
       hash: md5
-      md5: 96b98741d12c9a42921a566331fc75ba
-      size: 7630
+      md5: d11a65ff8dbfb1183e6930fb8807855e
+      size: 9151
     params:
       params.yaml:
         conformal:
@@ -151,6 +150,8 @@ stages:
           vol_floor: 0.005
         data.daily_path: data/processed/daily_bgl.csv
         data.predictions_path: data/processed/oos_predictions.csv
+        inference:
+          max_data_age_days: 3
         model:
           active_model: huber_robust
           horizons:
@@ -166,5 +167,5 @@ stages:
     outs:
     - path: reports/latest_forecast.json
       hash: md5
-      md5: 93065475ad8ea7d0e19f1a466b80a447
-      size: 1726
+      md5: 45b198b59529cdd1402f557d3f07ab1d
+      size: 2033

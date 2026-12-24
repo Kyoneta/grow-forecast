@@ -38,7 +38,9 @@ stages:
       - data.predictions_path
       - model
       - conformal
-      - reports
+      - reports.metrics_path
+      - reports.figure_path
+      - reports.multihorizon_figure_path
     outs:
       - data/processed/oos_predictions.csv
       - reports/figures/walkforward_conformal.png:
@@ -48,7 +50,7 @@ stages:
     metrics:
       - reports/metrics.json:
           cache: false
-  
+
   predict:
     cmd: python -m scripts.predict
     deps:
@@ -63,6 +65,7 @@ stages:
       - data.predictions_path
       - model
       - conformal
+      - inference
       - reports.latest_forecast_path
     outs:
       - reports/latest_forecast.json:
