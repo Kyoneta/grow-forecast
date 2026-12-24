@@ -59,8 +59,8 @@ stages:
       size: 396217
     - path: scripts/train.py
       hash: md5
-      md5: 6f390efe9cc3f29f01690476047c9276
-      size: 15136
+      md5: ef34a6c9b2846d56c5d9916839d46ff3
+      size: 15645
     - path: src/evaluation/conformal.py
       hash: md5
       md5: ba3ce2906f151530e816aca1031347ba
@@ -71,8 +71,8 @@ stages:
       size: 6595
     - path: src/models/forecasters.py
       hash: md5
-      md5: f8addc34805d25cb0713bee8b4225e1f
-      size: 1215
+      md5: f0a70337c45410fce3d4b4caee4c3bed
+      size: 3980
     params:
       params.yaml:
         conformal:
@@ -83,33 +83,34 @@ stages:
         data.features_path: data/processed/features_bgl.csv
         data.predictions_path: data/processed/oos_predictions.csv
         model:
+          active_model: huber_robust
           horizons:
           - 1
           - 3
           - 7
           primary_horizon: 3
-          ridge_alpha: 300.0
+          reg_alpha: 300.0
           min_train_size: 180
-          refit_every: 1
+          refit_every: 7
           regime_threshold: 0.005
         reports:
           metrics_path: reports/metrics.json
-          figure_path: reports/figures/walkforward_conformal_v1.png
+          figure_path: reports/figures/walkforward_conformal.png
           multihorizon_figure_path: reports/figures/multihorizon_benchmark.png
     outs:
     - path: data/processed/oos_predictions.csv
       hash: md5
-      md5: b5710eb0fc6476eac80ea984458e81c5
-      size: 1275188
+      md5: 7e835fb2a6a2302202f2a0ece6b79c4a
+      size: 1302857
     - path: reports/figures/multihorizon_benchmark.png
       hash: md5
-      md5: bdd207e158786e0eeed5ab5d89043865
-      size: 84475
-    - path: reports/figures/walkforward_conformal_v1.png
+      md5: e050b0008a825c1863fb96f3b7a0a13f
+      size: 83328
+    - path: reports/figures/walkforward_conformal.png
       hash: md5
-      md5: c62caebfb954bdd8098f1dbd23409f76
-      size: 241645
+      md5: 71411154c806ab2b26feaa74707a7565
+      size: 243010
     - path: reports/metrics.json
       hash: md5
-      md5: 8fd15f53339bab77738633e7c1617362
-      size: 4704
+      md5: d03fe570cc88c82aedff1fa9e13df224
+      size: 4792

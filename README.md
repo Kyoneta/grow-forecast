@@ -2,7 +2,7 @@
 
 [![CI Quality and Leakage Checks](https://github.com/Kyoneta/grow-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/Kyoneta/grow-forecast/actions/workflows/ci.yml)
 
-A reproducible multi-horizon time-series forecasting and uncertainty quantification pipeline for the Growtopia in-game economy (BGL/IDR exchange rates), built with strict causal feature engineering, purged expanding-window walk-forward validation, and rolling conformal prediction.
+A reproducible multi-horizon time-series forecasting and uncertainty quantification pipeline for the Growtopia in-game economy (BGL/IDR exchange rates), built with strict causal feature engineering, purged expanding-window walk-forward validation, rolling conformal prediction, and automated model promotion gates.
 
 ## Problem Statement
 
@@ -10,11 +10,11 @@ The Growtopia BGL market exhibits extreme multi-year regime shifts (from IDR 558
 
 1. **Multi-Horizon Purged Forecasting:** Evaluating 1, 3, and 7 observed-day horizons with strict `h - 1` purge gaps during both training and conformal calibration so overlapping targets never leak future information.
 2. **Calibrated Prediction Intervals:** Estimating dynamic upper and lower price bounds via Rolling Damped Volatility-Scaled Conformal Prediction (`vol_power = 0.25`).
-3. **Causal Microstructure Signals:** Reconstructing tick-level mid-prices from intraday Discord quotes to avoid buy/sell inversion during evening market panics while extracting lagged relative spread, intraday range, quote activity, and buy-pause ratios.
+3. **Causal Microstructure Signals:** Reconstructing tick-level mid-prices from intraday Discord quotes to prevent buy/sell inversion during evening market panics while extracting lagged relative spread, intraday range, quote activity, and buy-pause ratios.
 
 ## Observed-Day vs. Calendar-Day Horizon Transparency
 
-Because 16.0% of calendar days contain no store quote posts, the pipeline indexes horizons by **observed trading days** (similar to active market days in equities) rather than silently forward-filling missing days, which would fabricate zero-return rows and distort volatility. Actual out-of-sample calendar spans are tracked in `reports/metrics.json`:
+Because 16.0% of calendar days contain no store quote posts, the pipeline indexes horizons by **observed trading days** rather than silently forward-filling missing days, which would fabricate zero-return rows and distort volatility. Actual out-of-sample calendar spans are tracked in `reports/metrics.json`:
 
 | Horizon (Observed Days) | OOS Samples | Median Span | Mean Span | P90 Span | Max Span | Exact Calendar Match |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -22,41 +22,50 @@ Because 16.0% of calendar days contain no store quote posts, the pipeline indexe
 | `h = 3` (Primary) | 709 | 3.0 d | 3.72 d | 5.0 d | 18.0 d | 73.91% |
 | `h = 7` | 701 | 7.0 d | 8.69 d | 13.0 d | 27.0 d | 59.77% |
 
-## Multi-Horizon Purged Walk-Forward Benchmark (Dec 2023 to Dec 2026)
+## V2 Champion Benchmark (`Huber Robust`, Dec 2023 to Dec 2026)
 
-Evaluated strictly out-of-sample (`min_train_size = 180`, Compact Ridge V1 with `alpha = 300`, 16 causal features, `vol_power = 0.25`, target conformal coverage = 80%).
+Evaluated strictly out-of-sample (`min_train_size = 180`, `active_model = huber_robust`, `reg_alpha = 300`, `refit_every = 7`, 16 causal features, `vol_power = 0.25`, target conformal coverage = 80%).
 
 ### Point Forecast & Statistical Significance
 
-| Horizon | Naive MAE | Ridge V1 MAE | MAE Change | DM HAC $p$ (AE) | Indep. Blocks $p$ | Dir. Acc (vs. Always-Down) |
+| Horizon | Naive MAE | Huber V2 MAE | MAE Change | DM HAC $p$ (AE) | Indep. Blocks $p$ | Dir. Acc (vs. Always-Down) |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1-Obs-Day | 0.03395 | 0.03391 | -0.12% | 0.9045 | 0.9046 ($n=713$) | 59.1% (54.8%) |
-| **3-Obs-Day** | 0.06441 | **0.06031** | **-6.36%** | **< 0.0001** | **0.0019** ($n=237$) | **66.5%** (52.9%) |
-| 7-Obs-Day | 0.10763 | **0.09703** | **-9.85%** | **0.0005** | **0.0344** ($n=101$) | **67.4%** (53.8%) |
-
-*Key drivers:* At 1 day, returns behave close to a noisy random walk. At 3 and 7 observed days, lagged relative spread (`spread_pct_lag_1`) and monthly payday seasonality (`dom_cos`) produce statistically significant MAE reductions even on strictly non-overlapping independent blocks.
+| 1-Obs-Day | 0.03395 | 0.03370 | -0.74% | 0.6131 | 0.6135 ($n=713$) | 58.7% (54.8%) |
+| **3-Obs-Day** | 0.06441 | **0.05956** | **-7.53%** | **0.0002** | **0.0115** ($n=237$) | **65.6%** (52.9%) |
+| 7-Obs-Day | 0.10763 | 0.09618 | -10.64% | 0.0043 | 0.1087 ($n=101$) | 67.1% (53.8%) |
 
 ### Rolling Conformal Intervals (Target: 80%, `calib_window = 60`, `vol_power = 0.25`)
 
-| Horizon | Coverage Total | Low-Vol Cov. | High-Vol Cov. | Band Width (% Price) | Ridge Winkler (vs. Naive) |
+| Horizon | Coverage Total | Low-Vol Cov. | High-Vol Cov. | Band Width (% Price) | Huber Winkler (vs. Naive) |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1-Obs-Day | 81.3% | 82.3% | 80.4% | 10.79% | **0.1950** (0.1987) |
-| **3-Obs-Day** | **79.8%** | **75.3%** | **84.2%** | **21.17%** | **0.3341** (0.3463) |
-| 7-Obs-Day | 76.9% | 69.5% | 84.2% | 33.23% | **0.5052** (0.5282) |
+| 1-Obs-Day | 80.2% | 81.0% | 79.4% | 10.28% | **0.1886** (0.1987) |
+| **3-Obs-Day** | **79.8%** | **75.6%** | **83.9%** | **20.62%** | **0.3253** (0.3463) |
+| 7-Obs-Day | 76.7% | 69.2% | 84.2% | 33.34% | **0.5073** (0.5282) |
 
-`h = 3` is set as the primary horizon because it combines strong out-of-sample point-forecast gains with near-exact 80% empirical coverage, whereas `h = 7` begins to under-cover quiet regimes (69.5%) due to fewer independent weekly blocks inside the 60-observation calibration window.
+*Trade-off note:* Uniformly adopting `huber_robust` avoids per-horizon cherry-picking and significantly improves interval sharpness and RMSE at `h = 1` and `h = 3`. At `h = 7`, however, `huber_robust` exhibits slightly higher variance across the 101 independent weekly blocks ($p = 0.1087$ vs. Naive, compared to $p = 0.0344$ for Ridge V1).
 
 ![Multi-Horizon Purged Walk-Forward Summary](reports/figures/multihorizon_benchmark.png)
 
-![Purged Walk-Forward Ridge V1 and 80% Conformal Intervals](reports/figures/walkforward_conformal_v1.png)
+![Purged Walk-Forward Huber V2 and 80% Conformal Intervals](reports/figures/walkforward_conformal.png)
+
+## Challenger Benchmark & Promotion Gate (Hypothesis B)
+
+Challenger models (`huber_robust`, `hgb_l1_shallow`, `hgb_l2_shallow`) were benchmarked against Champion V1 (`compact_ridge_v1`) via `scripts/promote_model.py`. A challenger is promoted at the primary horizon (`h = 3`) only if it beats Naive Persistence on independent blocks ($p < 0.05$), stays within the 75% to 85% conformal coverage corridor, lowers both MAE and Winkler score, and achieves a statistically significant HAC Diebold-Mariano gain ($p < 0.05$) on MAE or Winkler score.
+
+| Model (`h = 3` Obs Days) | Ret MAE | Ret RMSE | Cov. (80% Target) | Winkler Score | DM Winkler vs. V1 ($p$) | Gate Verdict |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `compact_ridge_v1` (V1 Champion) | 0.06031 | 0.08831 | 79.8% | 0.3341 | 1.0000 | Baseline |
+| **`huber_robust` (V2 Champion)** | **0.05956** | **0.08665** | **79.8%** | **0.3253** | **0.0180** | **PROMOTED** |
+| `hgb_l1_shallow` (`max_depth=2`) | 0.06246 | 0.09005 | 78.8% | 0.3380 | 0.2012 | REJECTED |
+| `hgb_l2_shallow` (`max_depth=2`) | 0.06205 | 0.08983 | 79.8% | 0.3411 | 0.0411 (worse) | REJECTED |
+
+![Hypothesis B Challenger Benchmark](reports/figures/hypothesis_b_challengers.png)
 
 ### Documented Negative Result: Raw Discord Text Shocks (Hypothesis A)
 
-Parsing 4,674 deduplicated Discord messages (`src/data/text_signals.py`, `scripts/evaluate_hypothesis_a.py`) revealed severe reporting drift: commentary and ban/nuke mentions were near-zero in 2023 to 2024 and concentrated in 2026. Adding 5 lagged text shock indicators failed to improve MAE across any horizon (HAC $p = 0.248$ at 1d, $p = 0.527$ at 3d, $p = 0.598$ at 7d). To keep the production DAG lean, text shock features are excluded from `dvc.yaml` while preserving the ablation script for reproducibility.
+Parsing 4,674 deduplicated Discord messages (`src/data/text_signals.py`, `scripts/evaluate_hypothesis_a.py`) revealed severe reporting drift: commentary and ban/nuke mentions were near-zero in 2023 to 2024 and concentrated in 2026. Adding 5 lagged text shock indicators failed to improve MAE across any horizon (HAC $p = 0.248$ at 1d, $p = 0.527$ at 3d, $p = 0.598$ at 7d). Text shock features remain excluded from `dvc.yaml` while preserving the ablation script for reproducibility.
 
 ## DVC Pipeline Architecture
-
-Because purged expanding-window walk-forward validation refits the model chronologically at each step, training and out-of-sample evaluation remain unified inside the `backtest` stage:
 
 ```text
 data/raw/bgl_prices_clean.csv
@@ -65,7 +74,7 @@ data/raw/bgl_prices_clean.csv
    ▼  [featurize] scripts/featurize.py -> data/processed/features_bgl.csv
    ▼  [backtest]  scripts/train.py     -> data/processed/oos_predictions.csv
                                        -> reports/metrics.json (Git-tracked metric)
-                                       -> reports/figures/walkforward_conformal_v1.png
+                                       -> reports/figures/walkforward_conformal.png
                                        -> reports/figures/multihorizon_benchmark.png
 ```
 
@@ -84,13 +93,16 @@ python -m venv .venv
 pip install -r requirements.txt
 pip install ruff pytest dvc
 
-# Run linting and causality/leakage test suite
+# Run linting and causality/leakage/gate test suite
 ruff check .
 pytest
 
 # Reproduce the full multi-horizon pipeline (requires data/raw/bgl_prices_clean.csv locally)
 dvc repro
 dvc metrics show --md
+
+# Re-run the challenger promotion gate benchmark
+python -m scripts.promote_model
 ```
 
 ## Roadmap
@@ -99,5 +111,6 @@ dvc metrics show --md
 * [x] Build intraday BGL loader with causal mid-price reconstruction and microstructure features
 * [x] Implement Naive Persistence Baseline, Compact Ridge V1, and Damped Vol-Scaled Conformal Prediction
 * [x] Orchestrate reproducible 3-stage pipeline with DVC (`dvc.yaml`, `params.yaml`)
-* [x] Run Hypothesis A ablation (text shock audit + purged 1d/3d/7d horizons) and integrate multi-horizon evaluation into `main`
-* [ ] Benchmark challenger models (`HuberRegressor`, `HistGradientBoostingRegressor`) with automated promotion gates (`scripts/promote_model.py`)
+* [x] Run Hypothesis A ablation (text shock audit + purged 1d/3d/7d horizons)
+* [x] Benchmark challenger models (`HuberRegressor`, `HistGradientBoostingRegressor`) with automated promotion gates and promote `huber_robust` to V2
+* [ ] Build production inference entry point (`scripts/predict.py`) exporting latest multi-horizon price intervals and market regimes

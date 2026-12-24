@@ -41,7 +41,7 @@ stages:
       - reports
     outs:
       - data/processed/oos_predictions.csv
-      - reports/figures/walkforward_conformal_v1.png:
+      - reports/figures/walkforward_conformal.png:
           cache: false
       - reports/figures/multihorizon_benchmark.png:
           cache: false

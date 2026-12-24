@@ -7,11 +7,12 @@ data:
   clean_only: true
 
 model:
+  active_model: huber_robust
   horizons: [1, 3, 7]
   primary_horizon: 3
-  ridge_alpha: 300.0
+  reg_alpha: 300.0
   min_train_size: 180
-  refit_every: 1
+  refit_every: 7
   regime_threshold: 0.005
 
 conformal:
@@ -22,5 +23,5 @@ conformal:
 
 reports:
   metrics_path: reports/metrics.json
-  figure_path: reports/figures/walkforward_conformal_v1.png
+  figure_path: reports/figures/walkforward_conformal.png
   multihorizon_figure_path: reports/figures/multihorizon_benchmark.png

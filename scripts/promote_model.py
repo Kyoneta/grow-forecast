@@ -104,7 +104,7 @@ def main() -> None:
     feature_df = pd.read_csv(data_cfg["features_path"], parse_dates=["date"])
     horizons = [int(h) for h in model_cfg["horizons"]]
     primary_horizon = int(model_cfg["primary_horizon"])
-    ridge_alpha = float(model_cfg["ridge_alpha"])
+    ridge_alpha = float(model_cfg["reg_alpha"])
     min_train_size = int(model_cfg["min_train_size"])
 
     alpha = float(conf_cfg["alpha"])
