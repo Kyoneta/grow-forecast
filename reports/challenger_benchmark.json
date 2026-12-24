@@ -1,0 +1,239 @@
+{
+  "champion": "compact_ridge_v1",
+  "primary_horizon_obs_days": 3,
+  "horizons": {
+    "h1d": {
+      "compact_ridge_v1": {
+        "refit_every": 1,
+        "ret_mae": 0.033905,
+        "ret_rmse": 0.054309,
+        "directional_acc_pct": 59.141,
+        "coverage_pct": 81.317,
+        "low_vol_coverage_pct": 82.263,
+        "high_vol_coverage_pct": 80.368,
+        "avg_band_width_pct": 10.79,
+        "winkler_score": 0.195046,
+        "indep_pvalue_vs_naive": 0.904626,
+        "dm_pvalue_mae_vs_champion": 1.0,
+        "dm_pvalue_rmse_vs_champion": 1.0,
+        "dm_pvalue_winkler_vs_champion": 1.0
+      },
+      "huber_robust": {
+        "refit_every": 7,
+        "ret_mae": 0.033696,
+        "ret_rmse": 0.053426,
+        "directional_acc_pct": 58.665,
+        "coverage_pct": 80.245,
+        "low_vol_coverage_pct": 81.04,
+        "high_vol_coverage_pct": 79.448,
+        "avg_band_width_pct": 10.278,
+        "winkler_score": 0.188602,
+        "indep_pvalue_vs_naive": 0.613504,
+        "dm_pvalue_mae_vs_champion": 0.478286,
+        "dm_pvalue_rmse_vs_champion": 0.042866,
+        "dm_pvalue_winkler_vs_champion": 2.8e-05
+      },
+      "hgb_l1_shallow": {
+        "refit_every": 7,
+        "ret_mae": 0.033576,
+        "ret_rmse": 0.05413,
+        "directional_acc_pct": 57.075,
+        "coverage_pct": 81.011,
+        "low_vol_coverage_pct": 81.957,
+        "high_vol_coverage_pct": 80.061,
+        "avg_band_width_pct": 10.801,
+        "winkler_score": 0.195285,
+        "indep_pvalue_vs_naive": 0.086748,
+        "dm_pvalue_mae_vs_champion": 0.311858,
+        "dm_pvalue_rmse_vs_champion": 0.703112,
+        "dm_pvalue_winkler_vs_champion": 0.901498
+      },
+      "hgb_l2_shallow": {
+        "refit_every": 7,
+        "ret_mae": 0.034121,
+        "ret_rmse": 0.054717,
+        "directional_acc_pct": 55.644,
+        "coverage_pct": 80.245,
+        "low_vol_coverage_pct": 80.734,
+        "high_vol_coverage_pct": 79.755,
+        "avg_band_width_pct": 10.977,
+        "winkler_score": 0.198138,
+        "indep_pvalue_vs_naive": 0.61794,
+        "dm_pvalue_mae_vs_champion": 0.498511,
+        "dm_pvalue_rmse_vs_champion": 0.315625,
+        "dm_pvalue_winkler_vs_champion": 0.059448
+      }
+    },
+    "h3d": {
+      "compact_ridge_v1": {
+        "refit_every": 1,
+        "ret_mae": 0.060311,
+        "ret_rmse": 0.088313,
+        "directional_acc_pct": 66.465,
+        "coverage_pct": 79.753,
+        "low_vol_coverage_pct": 75.309,
+        "high_vol_coverage_pct": 84.211,
+        "avg_band_width_pct": 21.166,
+        "winkler_score": 0.334081,
+        "indep_pvalue_vs_naive": 0.001869,
+        "dm_pvalue_mae_vs_champion": 1.0,
+        "dm_pvalue_rmse_vs_champion": 1.0,
+        "dm_pvalue_winkler_vs_champion": 1.0
+      },
+      "huber_robust": {
+        "refit_every": 7,
+        "ret_mae": 0.059559,
+        "ret_rmse": 0.086652,
+        "directional_acc_pct": 65.559,
+        "coverage_pct": 79.753,
+        "low_vol_coverage_pct": 75.617,
+        "high_vol_coverage_pct": 83.901,
+        "avg_band_width_pct": 20.62,
+        "winkler_score": 0.325257,
+        "indep_pvalue_vs_naive": 0.011488,
+        "dm_pvalue_mae_vs_champion": 0.269817,
+        "dm_pvalue_rmse_vs_champion": 0.039447,
+        "dm_pvalue_winkler_vs_champion": 0.018006
+      },
+      "hgb_l1_shallow": {
+        "refit_every": 7,
+        "ret_mae": 0.062459,
+        "ret_rmse": 0.090055,
+        "directional_acc_pct": 60.272,
+        "coverage_pct": 78.825,
+        "low_vol_coverage_pct": 74.383,
+        "high_vol_coverage_pct": 83.282,
+        "avg_band_width_pct": 21.751,
+        "winkler_score": 0.338026,
+        "indep_pvalue_vs_naive": 0.123088,
+        "dm_pvalue_mae_vs_champion": 0.000678,
+        "dm_pvalue_rmse_vs_champion": 0.036729,
+        "dm_pvalue_winkler_vs_champion": 0.201219
+      },
+      "hgb_l2_shallow": {
+        "refit_every": 7,
+        "ret_mae": 0.062051,
+        "ret_rmse": 0.089828,
+        "directional_acc_pct": 62.236,
+        "coverage_pct": 79.753,
+        "low_vol_coverage_pct": 76.235,
+        "high_vol_coverage_pct": 83.282,
+        "avg_band_width_pct": 21.476,
+        "winkler_score": 0.341098,
+        "indep_pvalue_vs_naive": 0.018628,
+        "dm_pvalue_mae_vs_champion": 0.012492,
+        "dm_pvalue_rmse_vs_champion": 0.095481,
+        "dm_pvalue_winkler_vs_champion": 0.041116
+      }
+    },
+    "h7d": {
+      "compact_ridge_v1": {
+        "refit_every": 1,
+        "ret_mae": 0.097029,
+        "ret_rmse": 0.133148,
+        "directional_acc_pct": 67.404,
+        "coverage_pct": 76.85,
+        "low_vol_coverage_pct": 69.497,
+        "high_vol_coverage_pct": 84.227,
+        "avg_band_width_pct": 33.232,
+        "winkler_score": 0.505225,
+        "indep_pvalue_vs_naive": 0.034369,
+        "dm_pvalue_mae_vs_champion": 1.0,
+        "dm_pvalue_rmse_vs_champion": 1.0,
+        "dm_pvalue_winkler_vs_champion": 1.0
+      },
+      "huber_robust": {
+        "refit_every": 7,
+        "ret_mae": 0.096179,
+        "ret_rmse": 0.131866,
+        "directional_acc_pct": 67.109,
+        "coverage_pct": 76.693,
+        "low_vol_coverage_pct": 69.182,
+        "high_vol_coverage_pct": 84.227,
+        "avg_band_width_pct": 33.335,
+        "winkler_score": 0.507312,
+        "indep_pvalue_vs_naive": 0.108742,
+        "dm_pvalue_mae_vs_champion": 0.618235,
+        "dm_pvalue_rmse_vs_champion": 0.544414,
+        "dm_pvalue_winkler_vs_champion": 0.786151
+      },
+      "hgb_l1_shallow": {
+        "refit_every": 7,
+        "ret_mae": 0.102366,
+        "ret_rmse": 0.139509,
+        "directional_acc_pct": 58.85,
+        "coverage_pct": 77.323,
+        "low_vol_coverage_pct": 70.126,
+        "high_vol_coverage_pct": 84.543,
+        "avg_band_width_pct": 35.203,
+        "winkler_score": 0.526185,
+        "indep_pvalue_vs_naive": 0.108053,
+        "dm_pvalue_mae_vs_champion": 0.001281,
+        "dm_pvalue_rmse_vs_champion": 0.008688,
+        "dm_pvalue_winkler_vs_champion": 0.022689
+      },
+      "hgb_l2_shallow": {
+        "refit_every": 7,
+        "ret_mae": 0.100827,
+        "ret_rmse": 0.138059,
+        "directional_acc_pct": 62.979,
+        "coverage_pct": 76.85,
+        "low_vol_coverage_pct": 70.126,
+        "high_vol_coverage_pct": 83.596,
+        "avg_band_width_pct": 34.896,
+        "winkler_score": 0.526215,
+        "indep_pvalue_vs_naive": 0.143736,
+        "dm_pvalue_mae_vs_champion": 0.019255,
+        "dm_pvalue_rmse_vs_champion": 0.022429,
+        "dm_pvalue_winkler_vs_champion": 0.012483
+      }
+    }
+  },
+  "promotion_decisions": {
+    "huber_robust": {
+      "model_name": "huber_robust",
+      "promoted": true,
+      "checks": {
+        "beats_naive_significantly": true,
+        "coverage_within_corridor": true,
+        "mae_lower_than_champion": true,
+        "winkler_lower_than_champion": true,
+        "significant_gain_vs_champion": true
+      },
+      "failed_reasons": []
+    },
+    "hgb_l1_shallow": {
+      "model_name": "hgb_l1_shallow",
+      "promoted": false,
+      "checks": {
+        "beats_naive_significantly": false,
+        "coverage_within_corridor": true,
+        "mae_lower_than_champion": false,
+        "winkler_lower_than_champion": false,
+        "significant_gain_vs_champion": false
+      },
+      "failed_reasons": [
+        "Independent-block p-value vs Naive (0.1231) >= 0.05",
+        "MAE (0.06246) did not beat champion (0.06031)",
+        "Winkler (0.33803) did not beat champion (0.33408)",
+        "No statistically significant DM gain vs champion (MAE p=0.0007, Winkler p=0.2012)"
+      ]
+    },
+    "hgb_l2_shallow": {
+      "model_name": "hgb_l2_shallow",
+      "promoted": false,
+      "checks": {
+        "beats_naive_significantly": true,
+        "coverage_within_corridor": true,
+        "mae_lower_than_champion": false,
+        "winkler_lower_than_champion": false,
+        "significant_gain_vs_champion": false
+      },
+      "failed_reasons": [
+        "MAE (0.06205) did not beat champion (0.06031)",
+        "Winkler (0.34110) did not beat champion (0.33408)",
+        "No statistically significant DM gain vs champion (MAE p=0.0125, Winkler p=0.0411)"
+      ]
+    }
+  }
+}
