@@ -1,0 +1,23 @@
+data:
+  raw_path: data/raw/bgl_prices_clean.csv
+  daily_path: data/processed/daily_bgl.csv
+  features_path: data/processed/features_bgl.csv
+  predictions_path: data/processed/oos_predictions.csv
+  min_date: "2023-12-20"
+  clean_only: true
+
+model:
+  ridge_alpha: 300.0
+  min_train_size: 180
+  refit_every: 1
+  regime_threshold: 0.005
+
+conformal:
+  alpha: 0.20
+  calib_window: 60
+  vol_power: 0.5
+  vol_floor: 0.005
+
+reports:
+  metrics_path: reports/metrics.json
+  figure_path: reports/figures/walkforward_conformal_v1.png

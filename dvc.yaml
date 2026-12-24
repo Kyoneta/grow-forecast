@@ -1,0 +1,48 @@
+stages:
+  prepare:
+    cmd: python -m scripts.prepare
+    deps:
+      - data/raw/bgl_prices_clean.csv
+      - src/data/loader.py
+      - scripts/prepare.py
+    params:
+      - data.raw_path
+      - data.daily_path
+      - data.min_date
+      - data.clean_only
+    outs:
+      - data/processed/daily_bgl.csv
+
+  featurize:
+    cmd: python -m scripts.featurize
+    deps:
+      - data/processed/daily_bgl.csv
+      - src/features/build_features.py
+      - scripts/featurize.py
+    params:
+      - data.daily_path
+      - data.features_path
+    outs:
+      - data/processed/features_bgl.csv
+
+  backtest:
+    cmd: python -m scripts.train
+    deps:
+      - data/processed/features_bgl.csv
+      - src/models/forecasters.py
+      - src/evaluation/walk_forward.py
+      - src/evaluation/conformal.py
+      - scripts/train.py
+    params:
+      - data.features_path
+      - data.predictions_path
+      - model
+      - conformal
+      - reports
+    outs:
+      - data/processed/oos_predictions.csv
+      - reports/figures/walkforward_conformal_v1.png:
+          cache: false
+    metrics:
+      - reports/metrics.json:
+          cache: false

@@ -1,0 +1,46 @@
+{
+  "point_forecasts": {
+    "naive_persistence": {
+      "n_oos": 713.0,
+      "ret_mae": 0.033948,
+      "ret_rmse": 0.054706,
+      "price_mape_pct": 3.405482,
+      "price_mae_idr": 4770.108477,
+      "directional_acc_pct": null
+    },
+    "compact_ridge_v1": {
+      "n_oos": 713.0,
+      "ret_mae": 0.033905,
+      "ret_rmse": 0.054309,
+      "price_mape_pct": 3.390575,
+      "price_mae_idr": 4792.791978,
+      "directional_acc_pct": 59.141494
+    }
+  },
+  "conformal_intervals": {
+    "unscaled": {
+      "n_eval": 653.0,
+      "coverage_pct": 80.85758,
+      "low_vol_coverage_pct": 83.486239,
+      "high_vol_coverage_pct": 78.220859,
+      "avg_band_width_pct": 10.822007,
+      "winkler_score": 0.198585
+    },
+    "damped_vol_scaled": {
+      "n_eval": 653.0,
+      "coverage_pct": 81.01072,
+      "low_vol_coverage_pct": 79.204893,
+      "high_vol_coverage_pct": 82.822086,
+      "avg_band_width_pct": 11.155814,
+      "winkler_score": 0.195827
+    },
+    "linear_vol_scaled": {
+      "n_eval": 653.0,
+      "coverage_pct": 79.785605,
+      "low_vol_coverage_pct": 73.394495,
+      "high_vol_coverage_pct": 86.196319,
+      "avg_band_width_pct": 13.650544,
+      "winkler_score": 0.213729
+    }
+  }
+}
