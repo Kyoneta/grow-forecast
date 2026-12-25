@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -30,19 +30,29 @@ _SLASH_TS_RE = re.compile(
     r"(?P<p1>\d{1,2})/(?P<p2>\d{1,2})/(?P<y>\d{2,4})[\s,]+(?P<H>\d{1,2})[:.](?P<M>\d{2})"
     r"(?:\s*(?P<ampm>[AaPp][Mm]))?"
 )
+_REL_TS_RE = re.compile(
+    r"(?:—|--|-)\s*(?:(?P<day_word>today|yesterday|hari ini|kemarin)\s*(?:at|pukul)?\s*)?"
+    r"(?P<H>\d{1,2}):(?P<M>\d{2})(?:\s*(?P<ampm>[AaPp][Mm]))?\s*$",
+    re.I,
+)
 _PRICE_TOKEN_RE = re.compile(
     r"(?:rp\.?\s*)?(?P<num>\d+(?:[.,]\d+)?(?:\.\d{3})*)(?P<suffix>\s*[kK]\b)?"
 )
 _PAUSED_RE = re.compile(r"\b(?:close|closed|off|stop|pause|paused|kosong|habis|tutup)\b", re.I)
+_BGL_TAG_RE = re.compile(
+    r":?bgl:?\s*[:=\-]?\s*(?P<rest>.*?)(?=\b(?:sell|jual|buy|beli)\b|[|/\n]|$)",
+    re.I,
+)
 _BGL_BUY_RE = re.compile(
-    r"\b(?:buy|beli|b)\b(?:\s+bgl)?\s*[:=\-]?\s*(?P<rest>.*?)(?=\b(?:sell|jual|s)\b|[|/\n]|$)",
+    r"\b(?:buy|beli|b)\b(?:\s*:?bgl:?)?\s*[:=\-]?\s*(?P<rest>.*?)(?=\b(?:sell|jual|s)\b|[|/\n]|$)",
     re.I,
 )
 _BGL_SELL_RE = re.compile(
-    r"\b(?:sell|jual|s)\b(?:\s+bgl)?\s*[:=\-]?\s*(?P<rest>.*?)(?=\b(?:buy|beli|b)\b|[|/\n]|$)",
+    r"\b(?:sell|jual|s)\b(?:\s*:?bgl:?)?\s*[:=\-]?\s*(?P<rest>.*?)(?=\b(?:buy|beli|b)\b|[|/\n]|$)",
     re.I,
 )
-_DL_ONLY_RE = re.compile(r"\b(?:dl|dls|wl|wls)\b", re.I)
+_DL_ONLY_RE = re.compile(r"(?:\b|:)(?:dl|dls|wl|wls)(?:\b|:)", re.I)
+_WEB_NOTICE_RE = re.compile(r"pindah\s+(?:ke\s+)?web", re.I)
 
 
 @dataclass(frozen=True)
@@ -89,11 +99,29 @@ def parse_idr_price(text: str) -> float | None:
     return float(num_str.replace(",", "."))
 
 
+def _apply_ampm(hour: int, ampm: str | None) -> int:
+    """Convert 12-hour clock hour to 24-hour clock when AM/PM suffix is present."""
+    if not ampm:
+        return hour
+    upper = ampm.upper()
+    if upper == "PM" and hour != 12:
+        return hour + 12
+    if upper == "AM" and hour == 12:
+        return 0
+    return hour
+
+
 def parse_timestamp_from_line(
     line: str,
-    date_order: Literal["mdy", "dmy"] = "mdy",
+    date_order: Literal["mdy", "dmy"] = "dmy",
+    reference_date: str | date | pd.Timestamp | None = None,
 ) -> pd.Timestamp | None:
-    """Extract a timestamp from a Discord log header line, or return None."""
+    """Extract a timestamp from a Discord log header line, or return None.
+
+    Supports ISO timestamps (`YYYY-MM-DD HH:MM`), slash dates (`DD/MM/YYYY HH:MM`
+    or `MM/DD/YYYY HH:MM AM/PM`), and relative Discord UI headers (`— 10:54`,
+    `— Today at 10:54`, `— Yesterday at 21:00`) resolved against `reference_date`.
+    """
     iso_match = _ISO_TS_RE.search(line)
     if iso_match:
         sec = int(iso_match.group("S") or 0)
@@ -107,27 +135,32 @@ def parse_timestamp_from_line(
         )
 
     slash_match = _SLASH_TS_RE.search(line)
-    if not slash_match:
-        return None
+    if slash_match:
+        p1 = int(slash_match.group("p1"))
+        p2 = int(slash_match.group("p2"))
+        year = int(slash_match.group("y"))
+        if year < 100:
+            year += 2000
+        hour = _apply_ampm(int(slash_match.group("H")), slash_match.group("ampm"))
+        minute = int(slash_match.group("M"))
+        month, day = (p1, p2) if date_order == "mdy" else (p2, p1)
+        return pd.Timestamp(year=year, month=month, day=day, hour=hour, minute=minute)
 
-    p1 = int(slash_match.group("p1"))
-    p2 = int(slash_match.group("p2"))
-    year = int(slash_match.group("y"))
-    if year < 100:
-        year += 2000
+    rel_match = _REL_TS_RE.search(line)
+    if rel_match:
+        ref = (
+            pd.Timestamp(datetime.now().date())
+            if reference_date is None
+            else pd.Timestamp(reference_date).normalize()
+        )
+        day_word = (rel_match.group("day_word") or "").lower()
+        if day_word in {"yesterday", "kemarin"}:
+            ref = ref - pd.Timedelta(days=1)
+        hour = _apply_ampm(int(rel_match.group("H")), rel_match.group("ampm"))
+        minute = int(rel_match.group("M"))
+        return ref + pd.Timedelta(hours=hour, minutes=minute)
 
-    hour = int(slash_match.group("H"))
-    minute = int(slash_match.group("M"))
-    ampm = slash_match.group("ampm")
-    if ampm:
-        ampm_upper = ampm.upper()
-        if ampm_upper == "PM" and hour != 12:
-            hour += 12
-        elif ampm_upper == "AM" and hour == 12:
-            hour = 0
-
-    month, day = (p1, p2) if date_order == "mdy" else (p2, p1)
-    return pd.Timestamp(year=year, month=month, day=day, hour=hour, minute=minute)
+    return None
 
 
 def build_validated_quote_record(
@@ -180,12 +213,24 @@ def build_validated_quote_record(
     }
 
 
+def _extract_bgl_price_from_side(rest: str) -> float | None:
+    """Extract BGL price from a BUY/SELL segment, skipping inline `:DL:` prefixes."""
+    bgl_match = _BGL_TAG_RE.search(rest)
+    if bgl_match:
+        return parse_idr_price(bgl_match.group("rest"))
+    return parse_idr_price(rest)
+
+
 def _extract_quote_from_block(
     timestamp: pd.Timestamp,
     lines: list[str],
     source_type: str = "discord",
 ) -> dict[str, object] | None:
     """Extract a validated BGL quote from lines belonging to one message block."""
+    block_text = "\n".join(lines)
+    if _WEB_NOTICE_RE.search(block_text):
+        return None
+
     buy_val: float | None = None
     sell_val: float | None = None
     in_bgl_section = any("bgl" in line.lower() for line in lines)
@@ -205,13 +250,13 @@ def _extract_quote_from_block(
 
         buy_match = _BGL_BUY_RE.search(line)
         if buy_match:
-            parsed_buy = parse_idr_price(buy_match.group("rest"))
+            parsed_buy = _extract_bgl_price_from_side(buy_match.group("rest"))
             if parsed_buy is not None:
                 buy_val = parsed_buy
 
         sell_match = _BGL_SELL_RE.search(line)
         if sell_match:
-            parsed_sell = parse_idr_price(sell_match.group("rest"))
+            parsed_sell = _extract_bgl_price_from_side(sell_match.group("rest"))
             if parsed_sell is not None:
                 sell_val = parsed_sell
 
@@ -228,14 +273,15 @@ def _extract_quote_from_block(
 
 def parse_discord_log_text(
     text: str,
-    date_order: Literal["mdy", "dmy"] = "mdy",
+    date_order: Literal["mdy", "dmy"] = "dmy",
     source_type: str = "discord",
+    reference_date: str | date | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
     """Parse raw Discord log text into validated BGL quote rows.
 
-    Splits text into timestamped message blocks (supporting ISO timestamps and
-    Discord slash timestamps) and extracts BGL buy/sell prices while ignoring
-    DL/WL lines and non-price commentary.
+    Handles both single-currency lines (`Buy BGL : 125.000`) and combined
+    inline DL/BGL lines (`:ARROW: BUY :DL: 1.200 & :BGL: 120.000`), skips
+    web-transfer notices, and resolves relative UI headers (`— 10:54`).
     """
     current_ts: pd.Timestamp | None = None
     current_lines: list[str] = []
@@ -254,7 +300,11 @@ def parse_discord_log_text(
 
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        ts = parse_timestamp_from_line(line, date_order=date_order)
+        ts = parse_timestamp_from_line(
+            line,
+            date_order=date_order,
+            reference_date=reference_date,
+        )
         if ts is not None:
             _flush()
             current_ts = ts

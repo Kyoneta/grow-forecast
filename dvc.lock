@@ -5,8 +5,8 @@ stages:
     deps:
     - path: data/raw/bgl_prices_clean.csv
       hash: md5
-      md5: 6fefd1f8858960904e38a341bf5dbd3b
-      size: 227229
+      md5: db160425137b1cfbbb0919871874abdd
+      size: 231361
     - path: scripts/prepare.py
       hash: md5
       md5: c6899fb96f3dbbbfdc7c53753e6b26a6
@@ -24,15 +24,15 @@ stages:
     outs:
     - path: data/processed/daily_bgl.csv
       hash: md5
-      md5: 0e4e2ec39fc0eaef00c8914c69405711
-      size: 109794
+      md5: 74cc7588444821aeca9c14fadeb6b397
+      size: 112103
   featurize:
     cmd: python -m scripts.featurize
     deps:
     - path: data/processed/daily_bgl.csv
       hash: md5
-      md5: 0e4e2ec39fc0eaef00c8914c69405711
-      size: 109794
+      md5: 74cc7588444821aeca9c14fadeb6b397
+      size: 112103
     - path: scripts/featurize.py
       hash: md5
       md5: 539d7834999ee34288cd95e87736c5ac
@@ -48,15 +48,15 @@ stages:
     outs:
     - path: data/processed/features_bgl.csv
       hash: md5
-      md5: 871cf0918a901c528dcab15ff59b41b9
-      size: 396217
+      md5: 7fd534365e74db7792fe84a4b6daa114
+      size: 404736
   backtest:
     cmd: python -m scripts.train
     deps:
     - path: data/processed/features_bgl.csv
       hash: md5
-      md5: 871cf0918a901c528dcab15ff59b41b9
-      size: 396217
+      md5: 7fd534365e74db7792fe84a4b6daa114
+      size: 404736
     - path: scripts/train.py
       hash: md5
       md5: a83ec916d0287caa32484ab213a328b7
@@ -100,31 +100,31 @@ stages:
     outs:
     - path: data/processed/oos_predictions.csv
       hash: md5
-      md5: 7e835fb2a6a2302202f2a0ece6b79c4a
-      size: 1302857
+      md5: 997e4bdb24356cc3bcfd150c32d86f99
+      size: 1339763
     - path: reports/figures/multihorizon_benchmark.png
       hash: md5
-      md5: e050b0008a825c1863fb96f3b7a0a13f
-      size: 83328
+      md5: 0c4b665bee24a45b84231c6806707a24
+      size: 83440
     - path: reports/figures/walkforward_conformal.png
       hash: md5
-      md5: 71411154c806ab2b26feaa74707a7565
-      size: 243010
+      md5: 8ff75557a2e0f02e58418f437ae220d7
+      size: 244061
     - path: reports/metrics.json
       hash: md5
-      md5: d03fe570cc88c82aedff1fa9e13df224
-      size: 4792
+      md5: 576ca732d873ebf99da375bcc766ad1c
+      size: 4793
   predict:
     cmd: python -m scripts.predict
     deps:
     - path: data/processed/daily_bgl.csv
       hash: md5
-      md5: 0e4e2ec39fc0eaef00c8914c69405711
-      size: 109794
+      md5: 74cc7588444821aeca9c14fadeb6b397
+      size: 112103
     - path: data/processed/oos_predictions.csv
       hash: md5
-      md5: 7e835fb2a6a2302202f2a0ece6b79c4a
-      size: 1302857
+      md5: 997e4bdb24356cc3bcfd150c32d86f99
+      size: 1339763
     - path: scripts/predict.py
       hash: md5
       md5: e67e3a3d1f9823012780e247b74dd4db
@@ -167,5 +167,5 @@ stages:
     outs:
     - path: reports/latest_forecast.json
       hash: md5
-      md5: 45b198b59529cdd1402f557d3f07ab1d
-      size: 2033
+      md5: 7289bd4714014cf1a21b452c25bea09d
+      size: 1925

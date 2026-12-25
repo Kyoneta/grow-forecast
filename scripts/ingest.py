@@ -33,7 +33,8 @@ def run_ingest(
     buy_bgl: float | None = None,
     sell_bgl: float | None = None,
     timestamp: str | None = None,
-    date_order: Literal["mdy", "dmy"] = "mdy",
+    date_order: Literal["mdy", "dmy"] = "dmy",
+    reference_date: str | None = None,
     source_type: str | None = None,
     dry_run: bool = False,
 ) -> tuple[pd.DataFrame, int]:
@@ -46,7 +47,12 @@ def run_ingest(
             raise FileNotFoundError(f"Log file not found: {from_log}")
         text = from_log.read_text(encoding="utf-8")
         src = source_type or "discord"
-        new_quotes = parse_discord_log_text(text, date_order=date_order, source_type=src)
+        new_quotes = parse_discord_log_text(
+            text,
+            date_order=date_order,
+            source_type=src,
+            reference_date=reference_date,
+        )
     elif buy_bgl is not None or sell_bgl is not None:
         ts_val = (
             timestamp
@@ -113,8 +119,14 @@ def main() -> None:
     parser.add_argument(
         "--date-order",
         choices=("mdy", "dmy"),
-        default="mdy",
-        help="Slash-date interpretation for Discord logs: 'mdy' (US/DCE) or 'dmy' (ID/EU).",
+        default="dmy",
+        help="Slash-date interpretation for Discord logs: 'dmy' (default ID/EU) or 'mdy' (US).",
+    )
+    parser.add_argument(
+        "--reference-date",
+        type=str,
+        default=None,
+        help="Reference date (YYYY-MM-DD) for time-only Discord headers such as '— 10:54'.",
     )
     parser.add_argument("--buy", type=float, default=None, help="Manual buy BGL price in IDR.")
     parser.add_argument("--sell", type=float, default=None, help="Manual sell BGL price in IDR.")
@@ -151,6 +163,7 @@ def main() -> None:
             sell_bgl=args.sell,
             timestamp=args.timestamp,
             date_order=args.date_order,
+            reference_date=args.reference_date,
             source_type=args.source_type,
             dry_run=args.dry_run,
         )

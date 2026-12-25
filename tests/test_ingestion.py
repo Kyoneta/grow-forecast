@@ -142,3 +142,31 @@ def test_run_ingest_cli_manual_and_dmy_log(tmp_path: Path) -> None:
     assert len(saved) == 2
     assert list(saved["timestamp"]) == ["2026-12-25 14:20:00", "2026-12-25 18:00:00"]
     assert list(saved["source_type"]) == ["discord", "cli_manual"]
+
+def test_parse_piterpstore_combined_dl_bgl_web_notice_and_relative_time() -> None:
+    """Verify real PiterPStore inline DL/BGL format, web-notice skip, and relative time."""
+    real_snippet = """
+    piterpstore.com autostore [PP], Role icon, Owner — 10:54
+    :ARROW: BUY  :DL: 1.200 & :BGL:  120.000
+    :ARROW:  SELL :DL: 1.260 & :BGL: 126.000
+
+    piterpstore.com autostore [PP], Role icon, Owner — 18/12/2026 19:18
+    Transaksi pindah WEB sampai besok pagi
+    RATE BUY 1.280
+    RATE SELL 1.230
+
+    piterpstore.com autostore [PP], Role icon, Owner — 10/12/2026 17:42
+    BUY :BGL: 117.000 YOK
+    """
+    parsed = parse_discord_log_text(
+        real_snippet,
+        date_order="dmy",
+        reference_date="2026-12-25",
+    )
+    assert len(parsed) == 2
+    assert list(parsed["timestamp"]) == ["2026-12-25 10:54:00", "2026-12-10 17:42:00"]
+    assert parsed.loc[0, "buy_bgl"] == pytest.approx(120_000.0)
+    assert parsed.loc[0, "sell_bgl"] == pytest.approx(126_000.0)
+    assert parsed.loc[1, "buy_bgl"] == pytest.approx(117_000.0)
+    assert pd.isna(parsed.loc[1, "sell_bgl"])
+    assert list(parsed["is_clean"]) == [1, 1]
