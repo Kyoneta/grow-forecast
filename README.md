@@ -1,82 +1,110 @@
 # grow-forecast
 
-[![CI Quality and Leakage Checks](https://github.com/Kyoneta/grow-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/Kyoneta/grow-forecast/actions/workflows/ci.yml)
+Causal multi-horizon time-series forecasting, volatility-adaptive conformal prediction, and modular MLOps pipeline for the Growtopia Blue Gem Lock (BGL) secondary market (IDR).
 
-A reproducible multi-horizon time-series forecasting and uncertainty quantification pipeline for the Growtopia in-game economy (BGL/IDR exchange rates), built with strict causal feature engineering, purged expanding-window walk-forward validation, rolling conformal prediction, and automated model promotion gates.
+Built with **Python 3.13**, **Scikit-Learn**, **DVC**, **Pytest**, **Ruff**, and **GitHub Actions CI**.
 
-## Problem Statement
+---
 
-The Growtopia BGL market exhibits extreme multi-year regime shifts (from IDR 558k in Jan 2024 down to IDR 10.5k in Apr 2026, then rebounding past IDR 165k in Dec 2026), recurring monthly payday seasonality, and sudden shocks from ban waves or item removals. Instead of relying solely on noisy 1-day point forecasts, this project focuses on:
+## Project Overview
 
-1. **Multi-Horizon Purged Forecasting:** Evaluating 1, 3, and 7 observed-day horizons with strict `h - 1` purge gaps during both training and conformal calibration so overlapping targets never leak future information.
-2. **Calibrated Prediction Intervals:** Estimating dynamic upper and lower price bounds via Rolling Damped Volatility-Scaled Conformal Prediction (`vol_power = 0.25`).
-3. **Causal Microstructure Signals:** Reconstructing tick-level mid-prices from intraday Discord quotes to prevent buy/sell inversion during evening market panics while extracting lagged relative spread, intraday range, quote activity, and buy-pause ratios.
+The Growtopia BGL secondary market behaves like a thin, volatile OTC market: quote frequency varies across days (with ~14% missing calendar days), dealers occasionally pause one side of the book (`buy` closed while `sell` stays active), and extreme price regimes break naive models and static error intervals.
 
-## Observed-Day vs. Calendar-Day Horizon Transparency
+`grow-forecast` addresses these constraints with a strictly causal, end-to-end engineering pipeline:
 
-Because 16.0% of calendar days contain no store quote posts, the pipeline indexes horizons by **observed trading days** rather than silently forward-filling missing days, which would fabricate zero-return rows and distort volatility. Actual out-of-sample calendar spans are tracked in `reports/metrics.json`:
+* **Causal Tick-Mid Reconstruction (`src/data/loader.py`):** Aggregates 4,167 raw intraday dealer quotes (`2023-12-20` to `2026-12-25`) into **928 observed daily closes**, imputing one-sided quotes via an expanding-window median half-spread so no future information leaks backward.
+* **16 Strictly Causal Features (`src/features/build_features.py`):** Combines lagged log returns, rolling volatility, moving-average ratios, dealer microstructure signals (`spread_pct_lag_1`, `intraday_range_lag_1`, `quote_count_log_lag_1`, `buy_paused_ratio_lag_1`), and cyclical calendar encodings evaluated at the forecast target date.
+* **Documented Negative Result (Text Features):** Exploratory text and sentiment signals parsed from raw dealer commentary (`raw_bgl.txt`) failed out-of-sample statistical validation due to reporting drift and were excluded from the production feature set.
+* **Model-Agnostic Promotion Gate (`scripts/promote_model.py`):** Benchmarked challengers (Compact Ridge V1, Huber Robust, shallow HistGradientBoosting with L1/L2 loss) under purged multi-horizon walk-forward evaluation. **`huber_robust`** (`alpha = 300`, `refit_every = 7`) was promoted to V2 Champion at the `2026-12-04` development cutoff (908 days), confirming that outlier-robust linear regularization outperforms tree ensembles on noisy ~900-row financial regimes.
+* **Rolling Damped Volatility-Scaled Conformal Prediction (`src/evaluation/conformal.py`):** Produces calibrated 80% price intervals (`alpha = 0.20`, `calib_window = 60`, `vol_power = 0.25`) with purge gaps (`horizon - 1`) to prevent overlapping residual leakage.
+* **Self-Contained Reproducibility & Production Guardrails:** Includes a 4-stage DVC pipeline with isolated stage caching, a committed synthetic sample dataset (`data/sample/bgl_prices_sample.csv`) for zero-setup demos and CI, data staleness SLAs (`max_data_age_days = 3`), an idempotent incremental quote ingestor (`scripts/ingest.py`), and a post-deployment forward-time auditor (`scripts/audit_forward.py`).
 
-| Horizon (Observed Days) | OOS Samples | Median Span | Mean Span | P90 Span | Max Span | Exact Calendar Match |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `h = 1` | 713 | 1.0 d | 1.24 d | 2.0 d | 10.0 d | 88.08% |
-| `h = 3` (Primary) | 709 | 3.0 d | 3.72 d | 5.0 d | 18.0 d | 73.91% |
-| `h = 7` | 701 | 7.0 d | 8.69 d | 13.0 d | 27.0 d | 59.77% |
+---
 
-## V2 Champion Benchmark (`Huber Robust`, Dec 2023 to Dec 2026)
+## Multi-Horizon Benchmark Results (Updated Through Dec 25, 2026)
 
-Evaluated strictly out-of-sample (`min_train_size = 180`, `active_model = huber_robust`, `reg_alpha = 300`, `refit_every = 7`, 16 causal features, `vol_power = 0.25`, target conformal coverage = 80%).
+Evaluated via strictly causal, purged walk-forward validation across **928 observed daily closes** (`2023-12-20` to `2026-12-25`, 4,167 raw intraday quotes) using the V2 Champion **`huber_robust`** (`alpha = 300`, `min_train_size = 180`, `refit_every = 7`) and Rolling Damped Volatility-Scaled Conformal Prediction (`alpha = 0.20`, `calib_window = 60`, `vol_power = 0.25`).
 
-### Point Forecast & Statistical Significance
+![Multi-Horizon Benchmark](reports/figures/multihorizon_benchmark.png)
 
-| Horizon | Naive MAE | Huber V2 MAE | MAE Change | DM HAC $p$ (AE) | Indep. Blocks $p$ | Dir. Acc (vs. Always-Down) |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1-Obs-Day | 0.03395 | 0.03370 | -0.74% | 0.6131 | 0.6135 ($n=713$) | 58.7% (54.8%) |
-| **3-Obs-Day** | 0.06441 | **0.05956** | **-7.53%** | **0.0002** | **0.0115** ($n=237$) | **65.6%** (52.9%) |
-| 7-Obs-Day | 0.10763 | 0.09618 | -10.64% | 0.0043 | 0.1087 ($n=101$) | 67.1% (53.8%) |
+| Horizon (`obs_days`) | Mean Cal. Span | Naive Ret MAE | `huber_robust` MAE | MAE Change | DM HAC $p$ | Indep. Block $p$ | Dir. Acc. (Down Base) | 80% Conformal Cov. (Low / High Vol) | Winkler (Naive) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1-Obs-Day** | 1.23 d | 0.03336 | 0.03320 | -0.48% | 0.7403 | 0.7406 | 58.8% (55.0%) | 80.7% (81.0% / 80.4%) | **0.1857** (0.1957) |
+| **3-Obs-Day (Primary)** | 3.71 d | 0.06336 | **0.05882** | **-7.17%** | **0.0004** | **0.0195** | **65.4%** (53.4%) | **80.4%** (76.0% / 84.7%) | **0.3209** (0.3411) |
+| **7-Obs-Day** | 8.65 d | 0.10593 | **0.09499** | **-10.33%** | **0.0051** | 0.1124 | **67.1%** (53.9%) | 77.1% (69.8% / 84.4%) | **0.5063** (0.5242) |
 
-### Rolling Conformal Intervals (Target: 80%, `calib_window = 60`, `vol_power = 0.25`)
+![Walk-Forward Conformal Bands](reports/figures/walkforward_conformal.png)
 
-| Horizon | Coverage Total | Low-Vol Cov. | High-Vol Cov. | Band Width (% Price) | Huber Winkler (vs. Naive) |
+*Note: Model selection and challenger promotion (`scripts/promote_model.py`) were frozen at the `v2.0.0` development cutoff (`2026-12-04`, 908 daily observations) to prevent post-hoc retuning on prospective December data.*
+
+---
+
+## Post-Deployment Forward Audit (Dec 5 to Dec 25, 2026)
+
+After freezing all model, feature, and conformal hyperparameters at `v2.1.0` (`2026-12-04`), 72 unseen intraday Discord quotes spanning **20 new observed days** (`2026-12-05` to `2026-12-25`) were ingested via `scripts/ingest.py` and audited with `scripts/audit_forward.py` (`reports/forward_audit.json`).
+
+![Prospective Forward Audit](reports/figures/forward_audit.png)
+
+### 1. Frozen Single-Origin Forecasts (`origin_date = 2026-12-04`, Last = 130,000 IDR)
+
+Audited directly against the pre-ingestion snapshot locked in `reports/locked_forecast_2026_12_04.json`:
+
+| Horizon | Realized Target Date | Pred. Price (IDR) | Actual Mid-Price (IDR) | Locked 80% Conformal Band (IDR) | Band Status |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1-Obs-Day | 80.2% | 81.0% | 79.4% | 10.28% | **0.1886** (0.1987) |
-| **3-Obs-Day** | **79.8%** | **75.6%** | **83.9%** | **20.62%** | **0.3253** (0.3463) |
-| 7-Obs-Day | 76.7% | 69.2% | 84.2% | 33.34% | **0.5073** (0.5282) |
+| `h = 1` obs day | 2026-12-05 (1d) | 131,359 (+1.05%) | 130,000 (0.00%) | 124,203 to 138,927 | **IN BAND** |
+| `h = 3` obs days | 2026-12-07 (3d) | 133,010 (+2.32%) | 126,000 (-3.13%) | 118,238 to 149,628 | **IN BAND** |
+| `h = 7` obs days | 2026-12-11 (7d) | 134,761 (+3.66%) | 120,000 (-8.00%) | 109,444 to 165,935 | **IN BAND** |
 
-*Trade-off note:* Uniformly adopting `huber_robust` avoids per-horizon cherry-picking and significantly improves interval sharpness and RMSE at `h = 1` and `h = 3`. At `h = 7`, however, `huber_robust` exhibits slightly higher variance across the 101 independent weekly blocks ($p = 0.1087$ vs. Naive, compared to $p = 0.0344$ for Ridge V1).
+### 2. Prospective Rolling Holdout (`origin_date >= 2026-12-04`)
 
-![Multi-Horizon Purged Walk-Forward Summary](reports/figures/multihorizon_benchmark.png)
+| Horizon | Prospective $n$ | Naive Ret MAE | Model Ret MAE | MAE Change | Empirical Coverage | Exact 95% CI | Winkler (Naive) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `h = 1` | 20 | 0.01256 | 0.01562 | +24.33% | 19/20 (95.0%) | [75.1%, 99.9%] | **0.0898** (0.0982) |
+| `h = 3` | 18 | 0.02264 | 0.03081 | +36.12% | 18/18 (100.0%) | [81.5%, 100.0%] | 0.1726 (0.1635) |
+| `h = 7` | 14 | 0.02893 | 0.03033 | +4.84% | 14/14 (100.0%) | [76.8%, 100.0%] | 0.4164 (0.3397) |
 
-![Purged Walk-Forward Huber V2 and 80% Conformal Intervals](reports/figures/walkforward_conformal.png)
+### Key Takeaways From the Live Window
+* **Point forecasts trailed Naive in a sudden sideways regime:** Between Dec 5 and Dec 25, BGL consolidated tightly inside 120,000 to 130,000 IDR. Naive MAE dropped roughly 65% to 73% below its historical average (`0.0226` vs `0.0634` at `h = 3`), making zero-return persistence very hard to beat when directional movement stalls.
+* **Conformal bands exhibited conservative over-coverage (95% to 100% vs 80% target):** Because `calib_window = 60` still retained large residuals from the late-November spike and `vol_power = 0.25` intentionally damps volatility scaling, intervals narrowed gradually after volatility collapsed. This explains the slightly higher Winkler score at `h = 3` and `h = 7` during this window. By Dec 25, the live `h = 3` band width had already adapted down from `24.1%` (Dec 4) to `7.3%` (`117,537` to `126,532` IDR).
+* **No post-hoc retuning:** Hyperparameters were intentionally left unchanged. Retuning on 14 to 20 correlated days would overfit to a single calm regime while full-history OOS calibration (`80.4%` at `h = 3`) and statistical edge (`-7.17%` MAE, HAC $p = 0.0004$) remain intact.
 
-## Challenger Benchmark & Promotion Gate (Hypothesis B)
+---
 
-Challenger models (`huber_robust`, `hgb_l1_shallow`, `hgb_l2_shallow`) were benchmarked against Champion V1 (`compact_ridge_v1`) via `scripts/promote_model.py`. A challenger is promoted at the primary horizon (`h = 3`) only if it beats Naive Persistence on independent blocks ($p < 0.05$), stays within the 75% to 85% conformal coverage corridor, lowers both MAE and Winkler score, and achieves a statistically significant HAC Diebold-Mariano gain ($p < 0.05$) on MAE or Winkler score.
+## Latest Live Forecast Snapshot (`2026-12-25`)
 
-| Model (`h = 3` Obs Days) | Ret MAE | Ret RMSE | Cov. (80% Target) | Winkler Score | DM Winkler vs. V1 ($p$) | Gate Verdict |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `compact_ridge_v1` (V1 Champion) | 0.06031 | 0.08831 | 79.8% | 0.3341 | 1.0000 | Baseline |
-| **`huber_robust` (V2 Champion)** | **0.05956** | **0.08665** | **79.8%** | **0.3253** | **0.0180** | **PROMOTED** |
-| `hgb_l1_shallow` (`max_depth=2`) | 0.06246 | 0.09005 | 78.8% | 0.3380 | 0.2012 | REJECTED |
-| `hgb_l2_shallow` (`max_depth=2`) | 0.06205 | 0.08983 | 79.8% | 0.3411 | 0.0411 (worse) | REJECTED |
+Generated by `scripts/predict.py` into `reports/latest_forecast.json` (Last observed mid-price: **123,000 IDR**, `is_stale = false`):
 
-![Hypothesis B Challenger Benchmark](reports/figures/hypothesis_b_challengers.png)
+| Horizon | Est. Target Date | Pred. Price (IDR) | Expected Move | 80% Conformal Band (IDR) | Band Width | Regime |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `h = 1` obs day | 2026-12-26 | 122,325 | -0.55% | 119,031 to 125,711 | 5.4% | `DEFLATION` |
+| `h = 3` obs days | 2026-12-28 | 121,952 | -0.85% | 117,537 to 126,532 | 7.3% | `DEFLATION` |
+| `h = 7` obs days | 2027-01-01 | 122,192 | -0.66% | 106,746 to 139,874 | 26.9% | `DEFLATION` |
 
-### Documented Negative Result: Raw Discord Text Shocks (Hypothesis A)
+---
 
-Parsing 4,674 deduplicated Discord messages (`src/data/text_signals.py`, `scripts/evaluate_hypothesis_a.py`) revealed severe reporting drift: commentary and ban/nuke mentions were near-zero in 2023 to 2024 and concentrated in 2026. Adding 5 lagged text shock indicators failed to improve MAE across any horizon (HAC $p = 0.248$ at 1d, $p = 0.527$ at 3d, $p = 0.598$ at 7d). Text shock features remain excluded from `dvc.yaml` while preserving the ablation script for reproducibility.
+## Pipeline Architecture & Repository Structure
 
-## DVC Pipeline Architecture
+The production workflow is orchestrated by DVC (`dvc.yaml`) across four deterministic stages with isolated parameter tracking:
 
-```text
-data/raw/bgl_prices_clean.csv
-   │
-   ▼  [prepare]   scripts/prepare.py   -> data/processed/daily_bgl.csv
-   ▼  [featurize] scripts/featurize.py -> data/processed/features_bgl.csv
-   ▼  [backtest]  scripts/train.py     -> data/processed/oos_predictions.csv
-                                       -> reports/metrics.json (Git-tracked metric)
-                                       -> reports/figures/walkforward_conformal.png
-                                       -> reports/figures/multihorizon_benchmark.png
-```
+| Stage | Command | Purpose | Key Output |
+| :--- | :--- | :--- | :--- |
+| `prepare` | `python -m scripts.prepare` | Filter clean quotes and aggregate intraday logs to causal daily closes | `data/processed/daily_bgl.csv` |
+| `featurize` | `python -m scripts.featurize` | Build 16 strictly causal lag, volatility, microstructure, and calendar features | `data/processed/features_bgl.csv` |
+| `backtest` | `python -m scripts.train` | Run purged multi-horizon walk-forward evaluation and conformal calibration | `reports/metrics.json`, `reports/figures/*.png` |
+| `predict` | `python -m scripts.predict` | Fit full-history models per horizon, verify freshness SLA, export JSON payload | `reports/latest_forecast.json` |
+
+### Key Directories & Files
+
+* `src/data/`: Causal intraday-to-daily loader (`loader.py`) and idempotent Discord/CLI quote parser and validator (`ingestion.py`).
+* `src/features/`: Strictly causal feature engineering (`build_features.py`).
+* `src/models/`: Model registry (`forecasters.py`) and full-history live inference with freshness SLA checks (`inference.py`).
+* `src/evaluation/`: Purged walk-forward engine and HAC Diebold-Mariano tests (`walk_forward.py`), rolling conformal intervals (`conformal.py`), and post-deployment forward monitoring (`monitoring.py`).
+* `scripts/`: DVC stage entrypoints (`prepare.py`, `featurize.py`, `train.py`, `predict.py`), challenger promotion gate (`promote_model.py`), incremental ingestor (`ingest.py`), forward auditor (`audit_forward.py`), and self-contained sample demo (`generate_sample_data.py`, `run_demo.py`).
+* `data/sample/`: Committed deterministic synthetic dataset (`bgl_prices_sample.csv`, 1,241 intraday rows / 360 daily rows) paired with `params.sample.yaml` so external users and CI can execute the entire 4-stage pipeline without private raw logs.
+* `tests/`: **29 unit and end-to-end tests** covering causality, leakage prevention, conformal calibration, promotion gates, quote ingestion, forward monitoring, and isolated sample pipeline execution.
+* `reports/`: Versioned benchmark metrics (`metrics.json`), live forecast payload (`latest_forecast.json`), pre-ingestion frozen snapshot (`locked_forecast_2026_12_04.json`), forward audit report (`forward_audit.json`), and diagnostic plots (`figures/`).
+
+---
 
 ## Quickstart
 
@@ -93,7 +121,7 @@ python -m venv .venv
 pip install -r requirements.txt
 pip install ruff pytest dvc
 
-# Run linting and causality/leakage/gate test suite
+# Run linting and the 29-test causality, ingestion, monitoring, and E2E suite
 ruff check .
 pytest
 
@@ -104,20 +132,21 @@ python -m scripts.run_demo
 dvc repro
 dvc metrics show --md
 
-# Ingest new Discord quotes (preview first, then apply and refresh DVC)
-python -m scripts.ingest --from-log data/raw/new_quotes.txt --date-order mdy --dry-run
-python -m scripts.ingest --buy 130000 --sell 140000 --repro
+# Ingest new Discord quotes safely (preview with --dry-run, then apply and refresh DVC)
+python -m scripts.ingest --from-log data/raw/dec_2026_quotes.txt --date-order dmy --reference-date 2026-12-25 --dry-run
+python -m scripts.ingest --from-log data/raw/dec_2026_quotes.txt --date-order dmy --reference-date 2026-12-25 --repro
+
+# Run prospective post-deployment forward audit (locked origin + rolling holdout)
+python -m scripts.audit_forward
 
 # Re-run the challenger promotion gate benchmark
 python -m scripts.promote_model
 ```
 
-## Roadmap
+---
 
-* [x] Initialize modular time-series repository structure and GitHub Actions CI
-* [x] Build intraday BGL loader with causal mid-price reconstruction and microstructure features
-* [x] Implement Naive Persistence Baseline, Compact Ridge V1, and Damped Vol-Scaled Conformal Prediction
-* [x] Orchestrate reproducible 3-stage pipeline with DVC (`dvc.yaml`, `params.yaml`)
-* [x] Run Hypothesis A ablation (text shock audit + purged 1d/3d/7d horizons)
-* [x] Benchmark challenger models (`HuberRegressor`, `HistGradientBoostingRegressor`) with automated promotion gates and promote `huber_robust` to V2
-* [ ] Build production inference entry point (`scripts/predict.py`) exporting latest multi-horizon price intervals and market regimes
+## Caveats & Methodological Notes
+
+* **Observed-Day Horizons:** Horizons (`h = 1, 3, 7`) are defined in observed trading days rather than rigid calendar days because OTC dealer posts skip roughly 14% of calendar days. Actual calendar spans are tracked explicitly in `reports/metrics.json`.
+* **Synthetic Demo Expectations:** `data/sample/bgl_prices_sample.csv` is designed to verify causality, microstructure parsing, and 4-stage orchestration in isolation (`demo_output/`), not to reproduce real Growtopia market alpha.
+* **Data Privacy:** Raw scraped dealer logs (`data/raw/`) and intermediate processed CSVs (`data/processed/`) are excluded from Git via `.gitignore`; only aggregated metrics, audit reports, figures, and the synthetic sample dataset are committed.
