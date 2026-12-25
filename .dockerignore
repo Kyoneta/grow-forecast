@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.dvc/cache
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+data/raw
+data/processed
+data/*.db
+data/*.db-journal
+demo_output
+notebooks

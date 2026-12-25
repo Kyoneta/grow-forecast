@@ -33,3 +33,6 @@ data/processed/*
 Thumbs.db
 .vscode/
 demo_output/
+
+data/*.db
+data/*.db-journal

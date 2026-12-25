@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grow-Forecast | BGL/IDR Price & Conformal Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    body { background-color: #090e1a; color: #e2e8f0; }
+    .card { background-color: #111827; border: 1px solid #1f2937; }
+    .range-btn.active { background-color: #2563eb; color: #ffffff; border-color: #3b82f6; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+  <!-- Navbar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-[#090e1a]/90 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold text-sm">
+          BGL
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-semibold tracking-tight text-white">Grow-Forecast</h1>
+            <span id="mode-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300 border border-slate-700">LOADING</span>
+            <span id="freshness-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300 border border-slate-700">...</span>
+          </div>
+          <p class="text-xs text-slate-400">Growtopia BGL / IDR Causal Forecast &amp; 80% Conformal Tracker</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="/docs" target="_blank" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-slate-500 hover:text-white transition">
+          API Docs
+        </a>
+        <button id="reload-btn" onclick="loadDashboard()" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-slate-500 hover:text-white transition">
+          Refresh
+        </button>
+        <button onclick="openAdminModal()" class="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition shadow-sm shadow-blue-900/40">
+          + Update Quotes
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- Status Banner (hidden unless demo mode or stale) -->
+    <div id="status-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs"></div>
+
+    <!-- KPI Ticker Strip -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="card rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>BGL Mid-Price (IDR)</span>
+          <span id="kpi-date" class="font-mono text-slate-500">...</span>
+        </div>
+        <div id="kpi-mid" class="mt-2 text-2xl font-bold tracking-tight text-white font-mono">Rp ...</div>
+        <div class="mt-2 flex items-center gap-3 text-xs">
+          <span id="kpi-chg-1d" class="font-medium">1D: ...</span>
+          <span class="text-slate-600">|</span>
+          <span id="kpi-chg-7d" class="font-medium">7D: ...</span>
+        </div>
+      </div>
+
+      <div class="card rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Latest Dealer Book</span>
+          <span id="kpi-spread" class="font-mono text-slate-300">Spread: ...</span>
+        </div>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <div>
+            <div class="text-[11px] text-slate-500">BUY BGL</div>
+            <div id="kpi-buy" class="text-lg font-semibold text-emerald-400 font-mono">...</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-500">SELL BGL</div>
+            <div id="kpi-sell" class="text-lg font-semibold text-rose-400 font-mono">...</div>
+          </div>
+        </div>
+        <div id="kpi-counts" class="mt-2 text-[11px] text-slate-500 font-mono">...</div>
+      </div>
+
+      <div class="card rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span id="kpi-fc-title">Primary Forecast (h=3)</span>
+          <span id="kpi-regime" class="rounded px-1.5 py-0.5 text-[10px] font-semibold">...</span>
+        </div>
+        <div id="kpi-fc-price" class="mt-2 text-2xl font-bold tracking-tight text-blue-400 font-mono">Rp ...</div>
+        <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
+          <span id="kpi-fc-move">Expected: ...</span>
+          <span id="kpi-fc-target" class="font-mono text-slate-500">Est: ...</span>
+        </div>
+      </div>
+
+      <div class="card rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>80% Conformal Band (h=3)</span>
+          <span id="kpi-width" class="font-mono text-slate-300">Width: ...</span>
+        </div>
+        <div id="kpi-band-range" class="mt-2 text-lg font-bold text-slate-100 font-mono">...</div>
+        <div id="kpi-model-meta" class="mt-3 text-[11px] text-slate-500">Model: Huber Robust (vol_power=0.25)</div>
+      </div>
+    </section>
+
+    <!-- Main Interactive Chart -->
+    <section class="card rounded-xl p-4 sm:p-5">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-white">BGL / IDR Price History &amp; Conformal Projection</h2>
+          <p class="text-xs text-slate-400">Causal daily tick-mid close with damped volatility-scaled 80% prediction bands.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="toggle-oos-band" type="checkbox" checked onchange="renderChart()" class="rounded border-slate-600 bg-slate-800 text-blue-500" />
+            OOS 80% Band
+          </label>
+          <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="toggle-forecast" type="checkbox" checked onchange="renderChart()" class="rounded border-slate-600 bg-slate-800 text-blue-500" />
+            Live Forecast Cone
+          </label>
+          <div class="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+            <button onclick="setRange(14, this)" class="range-btn rounded-md px-2.5 py-1 text-slate-400 hover:text-white">14D</button>
+            <button onclick="setRange(30, this)" class="range-btn rounded-md px-2.5 py-1 text-slate-400 hover:text-white">30D</button>
+            <button onclick="setRange(90, this)" class="range-btn active rounded-md px-2.5 py-1 text-slate-400 hover:text-white">90D</button>
+            <button onclick="setRange(365, this)" class="range-btn rounded-md px-2.5 py-1 text-slate-400 hover:text-white">1Y</button>
+            <button onclick="setRange(0, this)" class="range-btn rounded-md px-2.5 py-1 text-slate-400 hover:text-white">ALL</button>
+          </div>
+        </div>
+      </div>
+      <div id="price-chart" class="h-[420px] w-full"></div>
+    </section>
+
+    <!-- Multi-Horizon Forecast Table -->
+    <section class="card rounded-xl p-4 sm:p-5">
+      <div class="mb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Live Multi-Horizon Forecasts</h2>
+          <p class="text-xs text-slate-400">Horizons are defined in observed trading days; bands adapt automatically to 14-day realized volatility.</p>
+        </div>
+        <span id="generated-at" class="font-mono text-[11px] text-slate-500"></span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="py-2.5 pr-4">Horizon</th>
+              <th class="py-2.5 pr-4">Est. Target Date</th>
+              <th class="py-2.5 pr-4">Predicted Mid</th>
+              <th class="py-2.5 pr-4">Expected Move</th>
+              <th class="py-2.5 pr-4">80% Conformal Band (IDR)</th>
+              <th class="py-2.5 pr-4">Band Width</th>
+              <th class="py-2.5">Regime</th>
+            </tr>
+          </thead>
+          <tbody id="forecast-table-body" class="divide-y divide-slate-800/70 font-mono"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Lower Two-Column Grid: Audit + Recent Quotes -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <!-- Forward Audit & Diagnostics -->
+      <div class="card rounded-xl p-4 sm:p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Post-Deployment Forward Audit</h2>
+            <p id="audit-subtitle" class="text-xs text-slate-400">Prospective monitoring on unseen post-cutoff quotes.</p>
+          </div>
+        </div>
+        <div id="audit-container" class="space-y-4 text-xs text-slate-300">
+          <p class="text-slate-500">Loading audit report...</p>
+        </div>
+      </div>
+
+      <!-- Recent Intraday Quotes Tape -->
+      <div class="card rounded-xl p-4 sm:p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Recent Dealer Quotes Tape</h2>
+            <p class="text-xs text-slate-400">Latest 25 raw intraday quotes stored in the database.</p>
+          </div>
+        </div>
+        <div class="max-h-80 overflow-y-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="sticky top-0 bg-[#111827] border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr>
+                <th class="py-2 pr-3">Timestamp</th>
+                <th class="py-2 pr-3">Buy</th>
+                <th class="py-2 pr-3">Sell</th>
+                <th class="py-2 pr-3">Spread</th>
+                <th class="py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody id="quotes-table-body" class="divide-y divide-slate-800/70 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Admin Ingest Modal -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="card w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-semibold text-white">Admin Quote Ingestion</h3>
+          <p class="text-xs text-slate-400">Parse Discord logs or submit a manual quote, preview safely, then recalculate live forecasts.</p>
+        </div>
+        <button onclick="closeAdminModal()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">&times;</button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Admin Token (X-Admin-Token)</label>
+          <input id="admin-token-input" type="password" placeholder="Enter ADMIN_TOKEN configured on server"
+            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="flex gap-2 border-b border-slate-800 pb-2 text-xs">
+          <button id="tab-log" onclick="switchIngestTab('log')" class="rounded-lg bg-blue-600 px-3 py-1.5 font-medium text-white">Paste Discord Log</button>
+          <button id="tab-manual" onclick="switchIngestTab('manual')" class="rounded-lg bg-slate-800 px-3 py-1.5 font-medium text-slate-300 hover:text-white">Manual Quote</button>
+        </div>
+
+        <!-- Discord Log Panel -->
+        <div id="panel-log" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Discord Channel Snippet</label>
+            <textarea id="log-text-input" rows="6" placeholder="Paste PiterPStore Discord messages here..."
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-100 placeholder-slate-600 focus:border-blue-500 focus:outline-none"></textarea>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Slash Date Order</label>
+              <select id="date-order-input" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
+                <option value="dmy" selected>DD/MM/YYYY (dmy, ID/EU default)</option>
+                <option value="mdy">MM/DD/YYYY (mdy, US Discord export)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Reference Date (for time-only posts like 10:54)</label>
+              <input id="ref-date-input" type="date" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Manual Quote Panel -->
+        <div id="panel-manual" class="hidden space-y-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Buy BGL (IDR)</label>
+              <input id="manual-buy-input" type="number" step="500" placeholder="e.g. 120000"
+                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Sell BGL (IDR)</label>
+              <input id="manual-sell-input" type="number" step="500" placeholder="e.g. 128000"
+                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white font-mono" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Timestamp (optional, YYYY-MM-DD HH:MM:SS)</label>
+            <input id="manual-ts-input" type="text" placeholder="Leave blank to use current server time"
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white font-mono" />
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button id="btn-dry-run" onclick="submitIngest(true)" class="rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700 transition">
+            1. Preview (Dry Run)
+          </button>
+          <button id="btn-apply" onclick="submitIngest(false)" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition">
+            2. Save &amp; Recalculate Forecast
+          </button>
+        </div>
+
+        <!-- Result / Preview Feedback -->
+        <div id="ingest-feedback" class="hidden rounded-xl border p-3 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let dashboardData = null;
+    let activeRangeDays = 90;
+    let activeIngestMode = "log";
+
+    function fmtIdr(val) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      return "Rp " + Math.round(Number(val)).toLocaleString("id-ID");
+    }
+
+    function fmtPct(val, showSign = true) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      const n = Number(val);
+      const sign = showSign && n > 0 ? "+" : "";
+      return sign + n.toFixed(2) + "%";
+    }
+
+    function colorClass(val) {
+      if (val > 0) return "text-emerald-400";
+      if (val < 0) return "text-rose-400";
+      return "text-slate-400";
+    }
+
+    function regimeBadgeHtml(regime) {
+      const r = String(regime || "NEUTRAL").toUpperCase();
+      if (r === "INFLATION") {
+        return '<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">INFLATION</span>';
+      }
+      if (r === "DEFLATION") {
+        return '<span class="rounded bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[11px] font-semibold text-rose-300">DEFLATION</span>';
+      }
+      return '<span class="rounded bg-slate-700/60 border border-slate-600 px-2 py-0.5 text-[11px] font-semibold text-slate-300">NEUTRAL</span>';
+    }
+
+    async function loadDashboard() {
+      const btn = document.getElementById("reload-btn");
+      btn.disabled = true;
+      btn.textContent = "Loading...";
+      try {
+        const res = await fetch("/api/dashboard");
+        if (!res.ok) throw new Error("Failed to load /api/dashboard");
+        dashboardData = await res.json();
+        renderHeaderAndKpis();
+        renderChart();
+        renderForecastTable();
+        renderAudit();
+        renderQuotesTape();
+      } catch (err) {
+        const banner = document.getElementById("status-banner");
+        banner.className = "rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200";
+        banner.textContent = "Error loading dashboard data: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Refresh";
+      }
+    }
+
+    function renderHeaderAndKpis() {
+      const d = dashboardData;
+      const t = d.ticker;
+      const f = d.freshness;
+
+      const modeBadge = document.getElementById("mode-badge");
+      if (d.data_mode === "production") {
+        modeBadge.textContent = "PRODUCTION DATA";
+        modeBadge.className = "rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-300 border border-blue-500/30";
+      } else {
+        modeBadge.textContent = "DEMO SAMPLE";
+        modeBadge.className = "rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 border border-amber-500/30";
+      }
+
+      const freshBadge = document.getElementById("freshness-badge");
+      if (f.is_stale) {
+        freshBadge.textContent = "STALE (" + f.data_age_days + "d old)";
+        freshBadge.className = "rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 border border-amber-500/30";
+      } else {
+        freshBadge.textContent = "LIVE (age " + Math.max(0, f.data_age_days) + "d)";
+        freshBadge.className = "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 border border-emerald-500/30";
+      }
+
+      const banner = document.getElementById("status-banner");
+      if (d.data_mode !== "production") {
+        banner.className = "rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200";
+        banner.textContent = "Running on synthetic sample data. Connect PostgreSQL and run scripts/seed_db.py to serve production Growtopia market quotes.";
+      } else if (f.is_stale) {
+        banner.className = "rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200";
+        banner.textContent = "Data freshness SLA warning: latest observed close is " + f.latest_observed_date + " (" + f.data_age_days + " days old, SLA limit " + f.max_data_age_days + " days). Click '+ Update Quotes' to ingest newer Discord logs.";
+      } else {
+        banner.className = "hidden";
+      }
+
+      document.getElementById("kpi-date").textContent = f.latest_observed_date;
+      document.getElementById("kpi-mid").textContent = fmtIdr(t.mid_price_idr);
+
+      const chg1 = document.getElementById("kpi-chg-1d");
+      chg1.textContent = "1D: " + fmtPct(t.change_1d_pct);
+      chg1.className = "font-mono font-medium " + colorClass(t.change_1d_pct);
+
+      const chg7 = document.getElementById("kpi-chg-7d");
+      chg7.textContent = "7D: " + fmtPct(t.change_7d_pct);
+      chg7.className = "font-mono font-medium " + colorClass(t.change_7d_pct);
+
+      document.getElementById("kpi-buy").textContent = fmtIdr(t.buy_bgl_idr);
+      document.getElementById("kpi-sell").textContent = fmtIdr(t.sell_bgl_idr);
+      document.getElementById("kpi-spread").textContent = "Spread: " + fmtPct(t.spread_pct, false);
+      document.getElementById("kpi-counts").textContent =
+        d.counts.raw_quotes.toLocaleString("id-ID") + " quotes / " + d.counts.daily_observations + " obs days";
+
+      const primary = d.forecasts.find(x => x.horizon_obs_days === d.primary_horizon) || d.forecasts[0];
+      document.getElementById("kpi-fc-title").textContent = "Primary Forecast (h=" + primary.horizon_obs_days + " obs d)";
+      document.getElementById("kpi-fc-price").textContent = fmtIdr(primary.pred_price_idr);
+      document.getElementById("kpi-fc-move").innerHTML =
+        'Expected: <span class="font-mono font-semibold ' + colorClass(primary.expected_move_pct) + '">' + fmtPct(primary.expected_move_pct) + '</span>';
+      document.getElementById("kpi-fc-target").textContent = "Est: " + primary.estimated_target_date;
+      document.getElementById("kpi-regime").outerHTML = '<span id="kpi-regime">' + regimeBadgeHtml(primary.regime) + '</span>';
+
+      document.getElementById("kpi-width").textContent = "Width: " + fmtPct(primary.band_width_pct, false);
+      document.getElementById("kpi-band-range").textContent =
+        fmtIdr(primary.lower_price_idr) + " - " + fmtIdr(primary.upper_price_idr);
+      document.getElementById("kpi-model-meta").textContent =
+        "Active Model: " + d.active_model + " | Latest tick: " + f.latest_quote_timestamp;
+      document.getElementById("generated-at").textContent = "Updated UTC: " + d.generated_at_utc;
+    }
+
+    function setRange(days, btnEl) {
+      activeRangeDays = days;
+      document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+      renderChart();
+    }
+
+    function renderChart() {
+      if (!dashboardData) return;
+      const hist = dashboardData.history || [];
+      const fcs = dashboardData.forecasts || [];
+      const showOos = document.getElementById("toggle-oos-band").checked;
+      const showFc = document.getElementById("toggle-forecast").checked;
+
+      let slice = hist;
+      if (activeRangeDays > 0 && hist.length > activeRangeDays) {
+        slice = hist.slice(hist.length - activeRangeDays);
+      }
+
+      const dates = slice.map(r => r.date);
+      const prices = slice.map(r => r.price);
+      const traces = [];
+
+      if (showOos) {
+        const bandPts = slice.filter(r => r.oos_lower !== null && r.oos_upper !== null);
+        if (bandPts.length > 0) {
+          traces.push({
+            x: bandPts.map(r => r.date),
+            y: bandPts.map(r => r.oos_upper),
+            type: "scatter",
+            mode: "lines",
+            line: { width: 0 },
+            showlegend: false,
+            hoverinfo: "skip"
+          });
+          traces.push({
+            x: bandPts.map(r => r.date),
+            y: bandPts.map(r => r.oos_lower),
+            type: "scatter",
+            mode: "lines",
+            fill: "tonexty",
+            fillcolor: "rgba(59, 130, 246, 0.14)",
+            line: { width: 0 },
+            name: "OOS 80% Conformal Band (h=" + dashboardData.primary_horizon + ")",
+            hoverinfo: "skip"
+          });
+        }
+      }
+
+      traces.push({
+        x: dates,
+        y: prices,
+        type: "scatter",
+        mode: "lines",
+        name: "Realized BGL Mid-Price",
+        line: { color: "#10b981", width: 2.3 },
+        hovertemplate: "<b>%{x}</b><br>Mid: Rp %{y:,.0f}<extra></extra>"
+      });
+
+      if (showFc && hist.length > 0 && fcs.length > 0) {
+        const last = hist[hist.length - 1];
+        const fcX = [last.date, ...fcs.map(f => f.estimated_target_date)];
+        const fcPred = [last.price, ...fcs.map(f => f.pred_price_idr)];
+        const fcLo = [last.price, ...fcs.map(f => f.lower_price_idr)];
+        const fcHi = [last.price, ...fcs.map(f => f.upper_price_idr)];
+
+        traces.push({
+          x: fcX,
+          y: fcHi,
+          type: "scatter",
+          mode: "lines",
+          line: { width: 0 },
+          showlegend: false,
+          hovertemplate: "<b>%{x}</b><br>80% Upper: Rp %{y:,.0f}<extra></extra>"
+        });
+        traces.push({
+          x: fcX,
+          y: fcLo,
+          type: "scatter",
+          mode: "lines",
+          fill: "tonexty",
+          fillcolor: "rgba(245, 158, 11, 0.20)",
+          line: { width: 0 },
+          name: "Live 80% Forecast Cone",
+          hovertemplate: "<b>%{x}</b><br>80% Lower: Rp %{y:,.0f}<extra></extra>"
+        });
+        traces.push({
+          x: fcX,
+          y: fcPred,
+          type: "scatter",
+          mode: "lines+markers",
+          name: "Live Forecast (h=1,3,7)",
+          line: { color: "#f59e0b", width: 2.2, dash: "dot" },
+          marker: { size: 7, color: "#fbbf24" },
+          hovertemplate: "<b>%{x}</b><br>Forecast: Rp %{y:,.0f}<extra></extra>"
+        });
+      }
+
+      const layout = {
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#94a3b8", size: 11 },
+        margin: { l: 64, r: 18, t: 10, b: 36 },
+        hovermode: "x unified",
+        legend: { orientation: "h", y: 1.08, x: 0, font: { size: 11 } },
+        xaxis: {
+          gridcolor: "#1e293b",
+          linecolor: "#334155",
+          showspikes: true,
+          spikecolor: "#475569",
+          spikethickness: 1
+        },
+        yaxis: {
+          gridcolor: "#1e293b",
+          linecolor: "#334155",
+          tickprefix: "Rp ",
+          separatethousands: true
+        }
+      };
+
+      Plotly.newPlot("price-chart", traces, layout, { responsive: true, displayModeBar: false });
+    }
+
+    function renderForecastTable() {
+      const tbody = document.getElementById("forecast-table-body");
+      tbody.innerHTML = dashboardData.forecasts.map(fc => {
+        const isPrimary = fc.horizon_obs_days === dashboardData.primary_horizon;
+        return `
+          <tr class="${isPrimary ? 'bg-blue-950/20' : ''}">
+            <td class="py-2.5 pr-4 text-slate-200 font-semibold">
+              h = ${fc.horizon_obs_days} obs d ${isPrimary ? '<span class="ml-1 rounded bg-blue-600/30 px-1.5 py-0.5 text-[10px] text-blue-300 font-sans">PRIMARY</span>' : ''}
+            </td>
+            <td class="py-2.5 pr-4 text-slate-300">${fc.estimated_target_date}</td>
+            <td class="py-2.5 pr-4 text-white font-semibold">${fmtIdr(fc.pred_price_idr)}</td>
+            <td class="py-2.5 pr-4 ${colorClass(fc.expected_move_pct)} font-semibold">${fmtPct(fc.expected_move_pct)}</td>
+            <td class="py-2.5 pr-4 text-slate-300">${fmtIdr(fc.lower_price_idr)} to ${fmtIdr(fc.upper_price_idr)}</td>
+            <td class="py-2.5 pr-4 text-slate-300">${fmtPct(fc.band_width_pct, false)}</td>
+            <td class="py-2.5">${regimeBadgeHtml(fc.regime)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAudit() {
+      const container = document.getElementById("audit-container");
+      const audit = dashboardData.forward_audit;
+      if (!audit || !audit.prospective_rolling_audit) {
+        container.innerHTML = '<p class="text-slate-500">No forward_audit.json report found on server.</p>';
+        return;
+      }
+
+      document.getElementById("audit-subtitle").textContent =
+        "Frozen cutoff " + audit.cutoff_date + " audited through " + audit.latest_observed_date + " (" + audit.active_model + ").";
+
+      const frozenRows = (audit.frozen_origin_audit || []).map(item => `
+        <tr>
+          <td class="py-1.5 pr-2 font-mono text-slate-300">h=${item.horizon_obs_days}</td>
+          <td class="py-1.5 pr-2 font-mono text-slate-400">${item.realized_target_date || "pending"}</td>
+          <td class="py-1.5 pr-2 font-mono text-slate-200">${fmtIdr(item.pred_price_idr)}</td>
+          <td class="py-1.5 pr-2 font-mono text-white">${fmtIdr(item.actual_price_idr)}</td>
+          <td class="py-1.5">${item.covered ? '<span class="text-emerald-400 font-semibold">IN BAND</span>' : '<span class="text-rose-400 font-semibold">MISS</span>'}</td>
+        </tr>
+      `).join("");
+
+      const rollingRows = (audit.prospective_rolling_audit || []).map(row => `
+        <tr>
+          <td class="py-1.5 pr-2 font-mono text-slate-300">h=${row.horizon_obs_days} (n=${row.n_prospective})</td>
+          <td class="py-1.5 pr-2 font-mono ${row.mae_change_pct <= 0 ? 'text-emerald-400' : 'text-amber-300'}">${fmtPct(row.mae_change_pct)}</td>
+          <td class="py-1.5 pr-2 font-mono text-slate-200">${row.covered_count}/${row.n_prospective} (${row.coverage_pct}%)</td>
+          <td class="py-1.5 font-mono text-slate-400">${row.model_winkler} vs ${row.naive_winkler}</td>
+        </tr>
+      `).join("");
+
+      container.innerHTML = `
+        <div>
+          <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Frozen Origin Check (${audit.cutoff_date})</div>
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-slate-800 text-[10px] uppercase text-slate-500">
+              <tr><th class="py-1 pr-2">H</th><th class="py-1 pr-2">Realized</th><th class="py-1 pr-2">Pred</th><th class="py-1 pr-2">Actual</th><th class="py-1">80% Band</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">${frozenRows}</tbody>
+          </table>
+        </div>
+        <div>
+          <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Prospective Rolling Holdout</div>
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-slate-800 text-[10px] uppercase text-slate-500">
+              <tr><th class="py-1 pr-2">Horizon</th><th class="py-1 pr-2">MAE vs Naive</th><th class="py-1 pr-2">80% Cov</th><th class="py-1">Winkler (Mod/Nai)</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">${rollingRows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderQuotesTape() {
+      const tbody = document.getElementById("quotes-table-body");
+      tbody.innerHTML = (dashboardData.recent_quotes || []).map(q => {
+        const badge = q.is_clean === 1
+          ? '<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">clean</span>'
+          : '<span class="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-300">' + (q.error_flag || 'flagged') + '</span>';
+        return `
+          <tr>
+            <td class="py-2 pr-3 text-slate-300 whitespace-nowrap">${q.timestamp.slice(0, 16)}</td>
+            <td class="py-2 pr-3 text-emerald-400">${fmtIdr(q.buy_bgl)}</td>
+            <td class="py-2 pr-3 text-rose-400">${fmtIdr(q.sell_bgl)}</td>
+            <td class="py-2 pr-3 text-slate-400">${fmtIdr(q.spread)}</td>
+            <td class="py-2">${badge}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openAdminModal() {
+      const modal = document.getElementById("admin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      const savedToken = sessionStorage.getItem("gf_admin_token");
+      if (savedToken) document.getElementById("admin-token-input").value = savedToken;
+      const refInput = document.getElementById("ref-date-input");
+      if (!refInput.value) refInput.value = new Date().toISOString().slice(0, 10);
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById("admin-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function switchIngestTab(mode) {
+      activeIngestMode = mode;
+      const isLog = mode === "log";
+      document.getElementById("panel-log").classList.toggle("hidden", !isLog);
+      document.getElementById("panel-manual").classList.toggle("hidden", isLog);
+      document.getElementById("tab-log").className = isLog
+        ? "rounded-lg bg-blue-600 px-3 py-1.5 font-medium text-white"
+        : "rounded-lg bg-slate-800 px-3 py-1.5 font-medium text-slate-300 hover:text-white";
+      document.getElementById("tab-manual").className = !isLog
+        ? "rounded-lg bg-blue-600 px-3 py-1.5 font-medium text-white"
+        : "rounded-lg bg-slate-800 px-3 py-1.5 font-medium text-slate-300 hover:text-white";
+    }
+
+    async function submitIngest(dryRun) {
+      const token = document.getElementById("admin-token-input").value.trim();
+      const fb = document.getElementById("ingest-feedback");
+      if (!token) {
+        fb.className = "rounded-xl border border-rose-500/40 bg-rose-950/50 p-3 text-xs text-rose-200";
+        fb.textContent = "Enter X-Admin-Token first.";
+        return;
+      }
+      sessionStorage.setItem("gf_admin_token", token);
+
+      const body = { mode: activeIngestMode, dry_run: dryRun };
+      if (activeIngestMode === "log") {
+        body.log_text = document.getElementById("log-text-input").value;
+        body.date_order = document.getElementById("date-order-input").value;
+        const refDate = document.getElementById("ref-date-input").value;
+        if (refDate) body.reference_date = refDate;
+      } else {
+        const buyVal = document.getElementById("manual-buy-input").value;
+        const sellVal = document.getElementById("manual-sell-input").value;
+        const tsVal = document.getElementById("manual-ts-input").value.trim();
+        if (buyVal) body.buy_bgl = Number(buyVal);
+        if (sellVal) body.sell_bgl = Number(sellVal);
+        if (tsVal) body.timestamp = tsVal;
+      }
+
+      const dryBtn = document.getElementById("btn-dry-run");
+      const applyBtn = document.getElementById("btn-apply");
+      dryBtn.disabled = true;
+      applyBtn.disabled = true;
+      fb.className = "rounded-xl border border-slate-700 bg-slate-900 p-3 text-xs text-slate-300";
+      fb.textContent = dryRun ? "Parsing & validating preview..." : "Saving quotes & recalculating forecasts...";
+
+      try {
+        const res = await fetch("/api/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || ("HTTP " + res.status));
+        }
+
+        const previewRows = (data.preview_rows || []).slice(0, 10).map(r =>
+          `<tr><td class="py-1 pr-2">${r.timestamp}</td><td class="py-1 pr-2">${fmtIdr(r.buy_bgl)}</td><td class="py-1 pr-2">${fmtIdr(r.sell_bgl)}</td><td class="py-1">${r.is_clean ? 'clean' : r.error_flag}</td></tr>`
+        ).join("");
+
+        const summaryLine =
+          `${dryRun ? 'DRY RUN PREVIEW' : 'SAVED'}: Parsed ${data.parsed_rows} | New ${data.added_rows} ` +
+          `(Clean ${data.clean_added_rows}, Flagged ${data.flagged_added_rows}) | ` +
+          `Duplicates skipped ${data.duplicate_rows} | Total DB rows: ${data.total_rows_after}`;
+
+        fb.className = dryRun
+          ? "rounded-xl border border-blue-500/40 bg-blue-950/30 p-3 text-xs text-blue-100"
+          : "rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 text-xs text-emerald-100";
+
+        fb.innerHTML = `<div class="font-semibold">${summaryLine}</div>` + (previewRows
+          ? `<table class="mt-2 w-full text-left font-mono text-[11px]"><thead class="text-slate-400"><tr><th>Timestamp</th><th>Buy</th><th>Sell</th><th>Status</th></tr></thead><tbody>${previewRows}</tbody></table>`
+          : "");
+
+        if (!dryRun && data.forecast_refreshed) {
+          await loadDashboard();
+        }
+      } catch (err) {
+        fb.className = "rounded-xl border border-rose-500/40 bg-rose-950/50 p-3 text-xs text-rose-200";
+        fb.textContent = "Ingestion failed: " + err.message;
+      } finally {
+        dryBtn.disabled = false;
+        applyBtn.disabled = false;
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
