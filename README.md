@@ -104,6 +104,10 @@ python -m scripts.run_demo
 dvc repro
 dvc metrics show --md
 
+# Ingest new Discord quotes (preview first, then apply and refresh DVC)
+python -m scripts.ingest --from-log data/raw/new_quotes.txt --date-order mdy --dry-run
+python -m scripts.ingest --buy 130000 --sell 140000 --repro
+
 # Re-run the challenger promotion gate benchmark
 python -m scripts.promote_model
 ```
